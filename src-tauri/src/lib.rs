@@ -1,3 +1,4 @@
+mod baselines;
 mod commands;
 mod error;
 mod file_watch;
@@ -30,6 +31,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(move |app| {
             let config_dir = app.path().app_config_dir()?;
             let settings_path = config_dir.join("settings.json");
@@ -45,6 +47,9 @@ pub fn run() {
                 project_state: Arc::new(ProjectStateStore::new(data_dir.join("projects"))),
                 self_writes: Arc::new(Default::default()),
                 discards: Arc::new(DiscardStore::new(data_dir.join("discards"))),
+                baselines: Arc::new(baselines::Baselines::new(
+                    app.path().app_cache_dir()?.join("snapshots"),
+                )),
             });
             if let Err(e) = settings_watch::spawn(app.handle().clone(), settings_path) {
                 log::error!("settings watcher failed to start: {e}");
@@ -63,6 +68,16 @@ pub fn run() {
             sessions::session_ack,
             sessions::session_busy,
             sessions::session_close,
+            sessions::profiles_list,
+            sessions::terminal_resolve_paths,
+            sessions::open_url,
+            baselines::baseline_take,
+            baselines::baseline_undo_reset,
+            baselines::baseline_drop,
+            baselines::baseline_changes,
+            baselines::baseline_diff,
+            baselines::baseline_discard_hunk,
+            baselines::baseline_discard_file,
             project::project_open,
             project::project_close,
             project::project_launch_path,

@@ -87,6 +87,7 @@ pub async fn project_open(
     }
     // Stop the previous project's watcher before starting a new one.
     *state.project.lock().unwrap() = None;
+    crate::baselines::clear(&state);
     let index = Arc::new(Mutex::new(None));
     let watcher = {
         let (app, root, index) = (app.clone(), root.clone(), index.clone());
@@ -115,6 +116,7 @@ fn simplify(p: PathBuf) -> PathBuf {
 #[tauri::command]
 pub fn project_close(state: State<'_, AppState>) {
     *state.project.lock().unwrap() = None;
+    crate::baselines::clear(&state);
 }
 
 /// Folder given on the command line (`tergen .`), if any.

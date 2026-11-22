@@ -1,13 +1,18 @@
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { keymap, registry } from "../app/commands";
-import { afterPaint, platform } from "../app/state";
+import { afterPaint, platform, showToast } from "../app/state";
 import { formatChord } from "../commands/keys";
+import { ipc } from "../ipc";
+import { type MenuItem, showMenuAt } from "../layout/Menu";
+import { project } from "../project/store";
 import { describeExit, formatClock, formatDuration } from "./format";
+import { loadProfiles, pickableProfiles, profileById } from "./profiles";
 import {
   activate,
   activeId,
   attach,
   closeSession,
+  newSession,
   rename,
   renamingId,
   restartSession,
@@ -18,6 +23,31 @@ import {
 } from "./sessions";
 
 const key = (command: string) => formatChord(keymap().chordFor(command) ?? "", platform);
+
+/** New Session ▾: installed agents and custom profiles (features.md §3.3). */
+export async function profileMenu(el: HTMLElement): Promise<void> {
+  await loadProfiles();
+  const items: MenuItem[] = pickableProfiles().map((p) => ({
+    label: p.name,
+    hint: p.available ? (p.isDefault ? "default" : undefined) : "not found",
+    run: () => void newSession({ cwd: project()?.root, profile: p.id }),
+  }));
+  items.push(
+    { separator: true },
+    { label: "Edit Profiles…", run: () => registry.execute("settings.open") },
+  );
+  showMenuAt(el, items);
+}
+
+async function copy(text: string) {
+  await ipc.clipboardWrite(text).catch(() => {});
+  showToast("Copied");
+}
+
+function retry(id: string) {
+  // The command may have been installed since: look it up again.
+  void loadProfiles().then(() => restartSession(id));
+}
 
 function statusClass(s: Session): string {
   if (s.status === "failed") return "dot failed";
@@ -40,7 +70,7 @@ function Tab(props: { session: Session }) {
       role="tab"
       tabIndex={-1}
       aria-selected={active()}
-      classList={{ "session-tab": true, active: active() }}
+      classList={{ "session-tab": true, active: active(), attention: !!s().attention }}
       onMouseDown={(e) => {
         if (e.button === 1) {
           e.preventDefault();
@@ -52,9 +82,18 @@ function Tab(props: { session: Session }) {
         if (e.key === "Enter" || e.key === " ") activate(s().id);
       }}
       onDblClick={() => setRenamingId(s().id)}
-      title={s().command ? `${s().command}\n${s().cwd ?? ""}` : sessionName(s())}
+      title={
+        s().attention
+          ? `${sessionName(s())} ${s().attention?.message}`
+          : s().command
+            ? `${s().command}\n${s().cwd ?? ""}`
+            : sessionName(s())
+      }
     >
       <span class={statusClass(s())} />
+      <Show when={s().attention}>
+        <span class="attention-badge" role="img" aria-label="Needs attention" />
+      </Show>
       <Show
         when={renamingId() === s().id}
         fallback={<span class="session-tab-name">{sessionName(s())}</span>}
@@ -127,21 +166,84 @@ function ExitBar(props: { session: Session }) {
   );
 }
 
-function FailedPanel(props: { session: Session }) {
-  const s = () => props.session;
+/** Built-in agent not installed (design 6a). */
+function MissingAgent(props: { session: Session; command: string; name: string; install: string }) {
   return (
-    <div class="failed-panel">
-      <h3>Couldn’t start {s().profile}</h3>
-      <pre>{s().error}</pre>
-      <div class="exit-actions">
-        <button type="button" class="btn primary" onClick={() => restartSession(s().id)}>
-          Retry
+    <div class="failed-panel missing-agent">
+      <h3>
+        <code>{props.command}</code> not found
+      </h3>
+      <p>The {props.name} profile is disabled until the command resolves.</p>
+      <div class="install-hint">
+        <code>{props.install}</code>
+        <button type="button" class="btn small" onClick={() => void copy(props.install)}>
+          Copy
         </button>
-        <button type="button" class="btn" onClick={() => void closeSession(s().id)}>
+      </div>
+      <div class="exit-actions">
+        <button type="button" class="btn" onClick={() => registry.execute("settings.open")}>
+          Set path…
+        </button>
+        <button type="button" class="btn primary" onClick={() => retry(props.session.id)}>
+          Check again
+        </button>
+        <button type="button" class="btn" onClick={() => void closeSession(props.session.id)}>
           Close
         </button>
       </div>
     </div>
+  );
+}
+
+/** Exact command, the error, where it ran (design 2e). */
+function FailedPanel(props: { session: Session }) {
+  const s = () => props.session;
+  const profile = () => profileById(s().profileId);
+  const display = () => profile()?.display || s().command || s().profile;
+  const name = () => profile()?.name ?? s().profile;
+  return (
+    <Show
+      when={!(s().notFound && profile()?.kind === "agent" && profile()?.install)}
+      fallback={
+        <MissingAgent
+          session={s()}
+          command={profile()?.command ?? ""}
+          name={name()}
+          install={profile()?.install ?? ""}
+        />
+      }
+    >
+      <div class="failed-panel">
+        <h3>
+          Couldn’t start {name()}.
+          <Show when={s().notFound}> The command wasn’t found on your PATH.</Show>
+        </h3>
+        <pre class="failed-command">
+          <span class="muted">$ </span>
+          {display()}
+          <Show when={!s().notFound && s().error}>
+            {(e) => <span class="stderr">{`\n${e()}`}</span>}
+          </Show>
+        </pre>
+        <p class="muted small">cwd {s().startCwd ?? s().cwd ?? "~"} · PATH from login shell</p>
+        <div class="exit-actions">
+          <Show when={profile()?.kind !== "shell"}>
+            <button type="button" class="btn" onClick={() => registry.execute("settings.open")}>
+              Edit profile
+            </button>
+          </Show>
+          <button type="button" class="btn primary" onClick={() => retry(s().id)}>
+            Retry
+          </button>
+          <button type="button" class="btn" onClick={() => void copy(display())}>
+            Copy command
+          </button>
+          <button type="button" class="btn" onClick={() => void closeSession(s().id)}>
+            Close
+          </button>
+        </div>
+      </div>
+    </Show>
   );
 }
 
@@ -151,7 +253,11 @@ function TerminalHost(props: { session: Session }) {
   onMount(() => afterPaint(() => void attach(props.session.id, host)));
   const visible = () => activeId() === props.session.id;
   return (
-    <div class="terminal-slot" style={{ display: visible() ? "flex" : "none" }}>
+    <div
+      class="terminal-slot"
+      data-session={props.session.id}
+      style={{ display: visible() ? "flex" : "none" }}
+    >
       <div ref={host} class="terminal-host" />
       <Show when={props.session.status === "exited"}>
         <ExitBar session={props.session} />
@@ -195,6 +301,16 @@ export function TerminalPane() {
           onClick={() => registry.execute("session.new")}
         >
           +
+        </button>
+        <button
+          type="button"
+          class="icon-button new-session-menu"
+          title="New session with profile"
+          aria-label="New session with profile"
+          aria-haspopup="menu"
+          onClick={(e) => void profileMenu(e.currentTarget)}
+        >
+          ▾
         </button>
       </div>
       <div class="pane-body terminal-body" data-scope="terminal">

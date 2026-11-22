@@ -16,8 +16,10 @@ import {
   ipc,
   isIpcError,
 } from "../ipc";
+import { baselineKey, sinceChanges } from "./filter";
 
-export type Group = "staged" | "unstaged" | "untracked";
+/** "session": changed since the filter's baseline (features.md §8.2). */
+export type Group = "staged" | "unstaged" | "untracked" | "session";
 
 /** One row of the changes list. */
 export interface Item {
@@ -49,6 +51,12 @@ export const discards = (): Discard[] => {
 /** Changes list order: staged, unstaged, untracked. */
 export const items = createRoot(() =>
   createMemo<Item[]>(() => {
+    if (baselineKey()) {
+      return (sinceChanges()?.changes ?? []).map((change) => ({
+        group: "session" as const,
+        change,
+      }));
+    }
     const st = gitStatus();
     if (!st) return [];
     return [
@@ -198,6 +206,7 @@ export const stageAll = (group: Group) =>
   act(async () => {
     const st = gitStatus();
     if (!st) return;
+    if (group === "session") return;
     const list = group === "staged" ? st.staged : group === "unstaged" ? st.unstaged : st.untracked;
     for (const c of list) {
       if (group === "staged") await ipc.gitUnstageFile(c.path);
@@ -219,6 +228,14 @@ export const discardHunk = (path: string, staged: boolean, id: string) =>
 
 export const discardFile = (path: string, staged: boolean) =>
   act(async () => discarded(await ipc.gitDiscardFile(path, staged)));
+
+/** Revert one hunk to the session baseline (work tree only); undo with `u`. */
+export const revertHunk = (key: string, path: string, id: string) =>
+  act(async () => discarded(await ipc.baselineDiscardHunk(key, path, id)));
+
+/** Revert a whole file to its content at the session baseline. */
+export const revertFile = (key: string, path: string) =>
+  act(async () => discarded(await ipc.baselineDiscardFile(key, path)));
 
 /** `u`: put back the newest discard. */
 export const undoDiscard = () =>

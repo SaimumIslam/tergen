@@ -7,11 +7,15 @@ import { createMemo, createResource, createSignal, For, Match, Show, Switch } fr
 import { keymap, registry } from "../app/commands";
 import { platform, showToast } from "../app/state";
 import { formatChord } from "../commands/keys";
-import { revealLabel } from "../editor/format";
+import { formatBytes, revealLabel } from "../editor/format";
 import { openFile } from "../editor/tabs";
 import { errorMessage, type GitChange, ipc } from "../ipc";
-import { showMenu } from "../layout/Menu";
+import { type MenuItem, showMenu, showMenuAt } from "../layout/Menu";
 import { settings } from "../settings/store";
+import { formatClock } from "../terminal/format";
+import { sessionName } from "../terminal/sessions";
+import { baselineInfo, baselineSessions, filterLabel, HEAD_KEY, resetBaseline } from "./baselines";
+import { baselineKey, changesFilter, setChangesFilter, sinceChanges } from "./filter";
 import { openItem } from "./review";
 import {
   busy,
@@ -26,6 +30,7 @@ import {
   items,
   refreshGit,
   restoreDiscardCopy,
+  revertFile,
   selectedItem,
   setSelectedItem,
   stageAll,
@@ -41,6 +46,7 @@ const GROUPS: { id: Group; label: string; all: string }[] = [
   { id: "staged", label: "Staged", all: "Unstage all" },
   { id: "unstaged", label: "Unstaged", all: "Stage all" },
   { id: "untracked", label: "Untracked", all: "Stage all" },
+  { id: "session", label: "", all: "" },
 ];
 
 const STATUS_TITLE: Record<string, string> = {
@@ -94,6 +100,8 @@ function ChangeRow(props: { item: Item; focusList: () => void }) {
     return { dir: i < 0 ? "" : c().path.slice(0, i), name: c().path.slice(i + 1) };
   };
   const staged = () => props.item.group === "staged";
+  const session = () => props.item.group === "session";
+  const gitSession = () => session() && sinceChanges()?.kind === "git";
   const stats = () => {
     const ch = c();
     if (ch.binary) return "binary";
@@ -106,21 +114,38 @@ function ChangeRow(props: { item: Item; focusList: () => void }) {
     e.preventDefault();
     setSelectedItem({ group: props.item.group, path: c().path });
     const deleted = c().status === "D";
+    const actions: MenuItem[] = [];
+    if (!session() || gitSession()) {
+      actions.push(
+        {
+          label: staged() ? "Unstage" : "Stage",
+          run: () => void stageFile(c().path, staged()),
+          chord: keymap().chordFor("git.stageFile", "changes"),
+        },
+        session()
+          ? {
+              label: "Revert to Session Start",
+              run: () => {
+                const k = baselineKey();
+                if (k) void revertFile(k, c().path);
+              },
+              chord: keymap().chordFor("git.discardFile", "changes"),
+            }
+          : {
+              label: props.item.group === "untracked" ? "Move to Trash" : "Discard Changes",
+              run: () => void discardFile(c().path, staged()),
+              chord: keymap().chordFor("git.discardFile", "changes"),
+            },
+        { separator: true },
+      );
+    }
     showMenu(e.clientX, e.clientY, [
-      { label: "Open Diff", run: () => openItem(props.item) },
+      ...(session() && !gitSession()
+        ? []
+        : [{ label: "Open Diff", run: () => openItem(props.item) } as MenuItem]),
       { label: "Open File", disabled: deleted, run: () => void openFile(c().path) },
       { separator: true },
-      {
-        label: staged() ? "Unstage" : "Stage",
-        run: () => void stageFile(c().path, staged()),
-        chord: keymap().chordFor("git.stageFile", "changes"),
-      },
-      {
-        label: props.item.group === "untracked" ? "Move to Trash" : "Discard Changes",
-        run: () => void discardFile(c().path, staged()),
-        chord: keymap().chordFor("git.discardFile", "changes"),
-      },
-      { separator: true },
+      ...actions,
       {
         label: "Copy Relative Path",
         run: () => void ipc.clipboardWrite(c().path).catch(() => {}),
@@ -150,17 +175,19 @@ function ChangeRow(props: { item: Item; focusList: () => void }) {
       }}
       onContextMenu={menu}
     >
-      <button
-        type="button"
-        class="change-check"
-        classList={{ on: staged() }}
-        disabled={busy()}
-        aria-label={staged() ? `Unstage ${parts().name}` : `Stage ${parts().name}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          void stageFile(c().path, staged());
-        }}
-      />
+      <Show when={!session()} fallback={<span class="change-check-space" />}>
+        <button
+          type="button"
+          class="change-check"
+          classList={{ on: staged() }}
+          disabled={busy()}
+          aria-label={staged() ? `Unstage ${parts().name}` : `Stage ${parts().name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            void stageFile(c().path, staged());
+          }}
+        />
+      </Show>
       <span class="change-name" classList={{ deleted: c().status === "D" }}>
         {parts().name}
       </span>
@@ -239,17 +266,36 @@ function List() {
         {(g) => (
           <div class="change-group">
             <div class="change-group-head">
-              <span>{g.label}</span>
+              <span>{g.id === "session" ? filterLabel() : g.label}</span>
               <span class="count">{g.items.length}</span>
               <span class="grow" />
-              <button
-                type="button"
-                class="link-button"
-                disabled={busy()}
-                onClick={() => void stageAll(g.id)}
+              <Show
+                when={g.id !== "session"}
+                fallback={
+                  <Show when={baselineKey() !== HEAD_KEY}>
+                    <button
+                      type="button"
+                      class="link-button"
+                      title="Start this list over from now"
+                      onClick={() => {
+                        const k = baselineKey();
+                        if (k) void resetBaseline(k, g.items.length);
+                      }}
+                    >
+                      Reset baseline
+                    </button>
+                  </Show>
+                }
               >
-                {g.all}
-              </button>
+                <button
+                  type="button"
+                  class="link-button"
+                  disabled={busy()}
+                  onClick={() => void stageAll(g.id)}
+                >
+                  {g.all}
+                </button>
+              </Show>
             </div>
             <For each={g.items}>{(it) => <ChangeRow item={it} focusList={focusList} />}</For>
           </div>
@@ -257,11 +303,118 @@ function List() {
       </For>
       <Show when={!items().length}>
         <div class="empty">
-          <p>No changes.</p>
-          <p class="hint">Edits made by you or an agent show up here.</p>
+          <Show
+            when={baselineKey()}
+            fallback={
+              <>
+                <p>No changes.</p>
+                <p class="hint">Edits made by you or an agent show up here.</p>
+              </>
+            }
+          >
+            <p>Nothing changed {filterLabel().replace(/^Since/, "since")}.</p>
+            <p class="hint">
+              <button type="button" class="link-button" onClick={() => setChangesFilter("all")}>
+                Show all changes
+              </button>
+            </p>
+          </Show>
         </div>
       </Show>
     </div>
+  );
+}
+
+const sessionItemCount = () => items().filter((i) => i.group === "session").length;
+
+/** "All changes ▾" / "Since Claude · auth started ▾" (design 3a). */
+function FilterPicker(props: { git: boolean }) {
+  const open = (el: HTMLElement) => {
+    const items: MenuItem[] = [];
+    if (props.git) {
+      items.push({
+        label: "All changes",
+        hint: changesFilter() === "all" ? "✓" : undefined,
+        run: () => setChangesFilter("all"),
+      });
+    }
+    for (const s of baselineSessions()) {
+      const info = baselineInfo(s.id);
+      items.push({
+        label: sessionName(s),
+        hint: `${changesFilter() === s.id ? "✓ " : ""}${info ? formatClock(info.at) : ""}`,
+        run: () => setChangesFilter(s.id),
+      });
+    }
+    if (props.git) {
+      const oid = (() => {
+        const st = gitState();
+        return st?.state === "repo" ? st.status.branch.oid : null;
+      })();
+      items.push({
+        label: "Last commit",
+        hint: `${changesFilter() === HEAD_KEY ? "✓ " : ""}${oid ?? "none yet"}`,
+        run: () => setChangesFilter(HEAD_KEY),
+      });
+    }
+    const k = baselineKey();
+    if (k && k !== HEAD_KEY) {
+      items.push(
+        { separator: true },
+        {
+          label: "Reset baseline to now",
+          hint: "clears this list",
+          run: () => void resetBaseline(k, sessionItemCount()),
+        },
+      );
+    }
+    showMenuAt(el, items);
+  };
+  return (
+    <Show when={baselineSessions().length || props.git}>
+      <div class="changes-filter">
+        <button
+          type="button"
+          class="changes-filter-button"
+          aria-haspopup="menu"
+          onClick={(e) => open(e.currentTarget)}
+        >
+          <span>{filterLabel()}</span>
+          <span class="caret" aria-hidden="true">
+            ▾
+          </span>
+        </button>
+      </div>
+    </Show>
+  );
+}
+
+/** Not a repo: files changed since a session started, no diffs (design 3b). */
+function FilesSince() {
+  const info = () => {
+    const k = baselineKey();
+    return k ? baselineInfo(k) : undefined;
+  };
+  const name = () => filterLabel().replace(/^Since (.*) started$/, "$1");
+  return (
+    <Show when={baselineKey() && sinceChanges()?.kind === "files"}>
+      <FilterPicker git={false} />
+      <p class="hint files-since-note">
+        No git here. Changes are compared to a snapshot taken when {name()} started
+        <Show when={info()}>
+          {(i) => (
+            <>
+              {" "}
+              ({i().files.toLocaleString()} files, {formatBytes(i().bytes)}
+              {i().truncated ? ", partial" : ""})
+            </>
+          )}
+        </Show>
+        .
+      </p>
+      <List />
+      <p class="hint files-since-note">No history between sessions, no revert.</p>
+    </Show>
   );
 }
 
@@ -417,9 +570,11 @@ export function ChangesPanel() {
     <Switch>
       <Match when={gitState()?.state === "repo"}>
         <UndoFailed />
+        <FilterPicker git />
         <List />
       </Match>
       <Match when={gitState()?.state === "notRepo"}>
+        <FilesSince />
         <InitRepo />
       </Match>
       <Match

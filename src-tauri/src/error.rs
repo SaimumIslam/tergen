@@ -30,6 +30,9 @@ pub enum IpcError {
     /// The diff changed under the UI; it should refresh.
     #[error("{0}")]
     Stale(String),
+    /// A profile's executable isn't on PATH (design 2e / 6a).
+    #[error("{0}")]
+    CommandNotFound(String),
 }
 
 impl From<std::io::Error> for IpcError {

@@ -9,6 +9,7 @@ import { scopeOf } from "../commands/dispatcher";
 import type { Command } from "../commands/registry";
 import { activeTab, openDiff, openFile } from "../editor/tabs";
 import type { FileDiff } from "../ipc";
+import { baselineKey, sinceChanges } from "./filter";
 import { hunkTargetLine } from "./hunks";
 import {
   busy,
@@ -19,6 +20,8 @@ import {
   gitStatus,
   type Item,
   items,
+  revertFile,
+  revertHunk,
   selectedItem,
   setSelectedItem,
   stageFile,
@@ -82,13 +85,15 @@ export function current(): {
   tabId: string;
   path: string;
   staged: boolean;
+  /** Diff since this session baseline instead of against the index. */
+  baseline?: string;
   state: DiffState;
 } | null {
   const t = activeTab();
   if (!t?.diff) return null;
   const state = diffStates[t.id];
   if (!state) return null;
-  return { tabId: t.id, path: t.path, staged: t.diff.staged, state };
+  return { tabId: t.id, path: t.path, staged: t.diff.staged, baseline: t.diff.baseline, state };
 }
 
 const viewGroup = (it: Item) => it.group === "staged";
@@ -96,7 +101,13 @@ const viewGroup = (it: Item) => it.group === "staged";
 /** Open an item's diff; `at` chooses the hunk to land on. Focus moves to the diff. */
 export function openItem(it: Item, at: "first" | "last" = "first", focus = true): void {
   setSelectedItem({ group: it.group, path: it.change.path });
-  const id = openDiff(it.change.path, viewGroup(it));
+  const key = it.group === "session" ? (baselineKey() ?? undefined) : undefined;
+  if (key && sinceChanges()?.kind === "files") {
+    // No git: there are no diffs, only the file (design 3b).
+    if (it.change.status !== "D") void openFile(it.change.path, { focus });
+    return;
+  }
+  const id = openDiff(it.change.path, viewGroup(it), key);
   const prev = diffStates[id];
   // Same file and view as before: keep the hunk; else land as asked.
   if (prev?.diff && prev.diff.path === it.change.path && prev.diff.staged === viewGroup(it)) {
@@ -112,7 +123,12 @@ export function openItem(it: Item, at: "first" | "last" = "first", focus = true)
 function currentIndex(): number {
   const c = current();
   if (!c) return -1;
-  return items().findIndex((i) => i.change.path === c.path && (i.group === "staged") === c.staged);
+  return items().findIndex(
+    (i) =>
+      i.change.path === c.path &&
+      (i.group === "staged") === c.staged &&
+      (i.group === "session") === !!c.baseline,
+  );
 }
 
 /** Next/previous file in the changes list (wraps off at the ends). */
@@ -162,21 +178,39 @@ function selected(): Item | undefined {
   return s ? findItem(s.path, s.group) : undefined;
 }
 
-function currentHunkId(): { path: string; staged: boolean; id: string; untracked: boolean } | null {
+function currentHunkId(): {
+  path: string;
+  staged: boolean;
+  baseline?: string;
+  id: string;
+  untracked: boolean;
+} | null {
   const c = current();
   const h = c?.state.diff?.hunks[c.state.hunk];
   if (!c || !h || !c.state.diff) return null;
-  return { path: c.path, staged: c.staged, id: h.id, untracked: c.state.diff.untracked };
+  return {
+    path: c.path,
+    staged: c.staged,
+    baseline: c.baseline,
+    id: h.id,
+    untracked: c.state.diff.untracked,
+  };
 }
 
 /** File action target: the diff on screen, or the selected changes row. */
-function fileTarget(): { path: string; staged: boolean } | null {
+function fileTarget(): { path: string; staged: boolean; baseline?: string } | null {
   if (inChanges()) {
     const it = selected();
-    return it ? { path: it.change.path, staged: it.group === "staged" } : null;
+    if (!it) return null;
+    if (it.group === "session") {
+      // Without git there is nothing to stage or revert.
+      if (sinceChanges()?.kind !== "git") return null;
+      return { path: it.change.path, staged: false, baseline: baselineKey() ?? undefined };
+    }
+    return { path: it.change.path, staged: it.group === "staged" };
   }
   const c = current();
-  return c ? { path: c.path, staged: c.staged } : null;
+  return c ? { path: c.path, staged: c.staged, baseline: c.baseline } : null;
 }
 
 const ready = () => !!gitStatus() && !busy();
@@ -204,7 +238,8 @@ export const reviewCommands: Command[] = [
     run: async () => {
       const h = currentHunkId();
       if (!h) return;
-      if (h.untracked) await stageFile(h.path, false);
+      // Session hunks don't map onto the index: stage the file.
+      if (h.untracked || h.baseline) await stageFile(h.path, false);
       else await stageHunk(h.path, h.staged, h.id);
     },
   },
@@ -215,7 +250,8 @@ export const reviewCommands: Command[] = [
     enabled: () => ready() && !!currentHunkId(),
     run: async () => {
       const h = currentHunkId();
-      if (h) await discardHunk(h.path, h.staged, h.id);
+      if (h?.baseline) await revertHunk(h.baseline, h.path, h.id);
+      else if (h) await discardHunk(h.path, h.staged, h.id);
     },
   },
   {
@@ -235,7 +271,8 @@ export const reviewCommands: Command[] = [
     enabled: () => ready() && !!fileTarget(),
     run: async () => {
       const t = fileTarget();
-      if (t) await discardFile(t.path, t.staged);
+      if (t?.baseline) await revertFile(t.baseline, t.path);
+      else if (t) await discardFile(t.path, t.staged);
     },
   },
   {

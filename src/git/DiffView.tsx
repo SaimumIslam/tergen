@@ -21,6 +21,7 @@ import { formatChord } from "../commands/keys";
 import { formatBytes } from "../editor/format";
 import type { Tab } from "../editor/tabs";
 import { type DiffHunk, errorMessage, type FileDiff, ipc, isIpcError } from "../ipc";
+import { filterLabel } from "./baselines";
 import {
   diffLineCount,
   GENERATED_DIFF_LINES,
@@ -52,6 +53,8 @@ import {
   discardHunk,
   findItem,
   gitVersion,
+  revertFile,
+  revertHunk,
   setSelectedItem,
   stageFile,
   stageHunk,
@@ -165,6 +168,8 @@ export default function DiffView(props: { tab: Tab }) {
   const tabId = props.tab.id;
   const path = () => props.tab.path;
   const staged = () => props.tab.diff?.staged ?? false;
+  /** Session baseline key: the diff is "since session started" (§8.2). */
+  const baseline = () => props.tab.diff?.baseline;
   const state = () => diffStates[tabId];
   const diff = () => state()?.diff ?? null;
   const [error, setError] = createSignal<string | null>(null);
@@ -179,15 +184,15 @@ export default function DiffView(props: { tab: Tab }) {
   let seq = 0;
   let lastIndex = 0;
   createEffect(
-    on([path, staged, gitVersion], async ([p, s], prev) => {
+    on([path, staged, baseline, gitVersion], async ([p, s, b], prev) => {
       const n = ++seq;
-      const fileChanged = !prev || prev[0] !== p || prev[1] !== s;
+      const fileChanged = !prev || prev[0] !== p || prev[1] !== s || prev[2] !== b;
       if (fileChanged) {
         setShown(0);
         setError(null);
       }
       try {
-        const next = await ipc.gitDiff(p, s);
+        const next = b ? await ipc.baselineDiff(b, p) : await ipc.gitDiff(p, s);
         if (n !== seq) return;
         const before = diff();
         setError(null);
@@ -220,7 +225,7 @@ export default function DiffView(props: { tab: Tab }) {
   );
 
   createEffect(() => {
-    const it = findItem(path(), staged() ? "staged" : undefined);
+    const it = findItem(path(), baseline() ? "session" : staged() ? "staged" : undefined);
     if (it) setSelectedItem({ group: it.group, path: it.change.path });
   });
 
@@ -258,7 +263,13 @@ export default function DiffView(props: { tab: Tab }) {
     }),
   );
 
-  const otherSide = () => findItem(path(), staged() ? "unstaged" : "staged");
+  const otherSide = () =>
+    baseline() ? undefined : findItem(path(), staged() ? "unstaged" : "staged");
+  const discardThisFile = () => {
+    const b = baseline();
+    if (b) void revertFile(b, path());
+    else void discardFile(path(), staged());
+  };
   const untrackedItem = () => findItem(path(), "untracked");
   const parts = () => {
     const p = path();
@@ -289,6 +300,9 @@ export default function DiffView(props: { tab: Tab }) {
         <span class="diff-badges">
           <Show when={staged()}>
             <span class="badge">staged</span>
+          </Show>
+          <Show when={baseline()}>
+            {(b) => <span class="badge since">{filterLabel(b()).toLowerCase()}</span>}
           </Show>
           <For each={diff()?.notes ?? []}>{(n) => <span class="badge">{n}</span>}</For>
           <Show when={diff()?.oldPath}>{(o) => <span class="badge">renamed from {o()}</span>}</Show>
@@ -327,10 +341,14 @@ export default function DiffView(props: { tab: Tab }) {
             type="button"
             class="btn"
             disabled={busy()}
-            title={`Discard all ${staged() ? "staged " : ""}changes in this file (${key("git.discardFile")})`}
-            onClick={() => void discardFile(path(), staged())}
+            title={
+              baseline()
+                ? `Revert this file to how it was when the session started (${key("git.discardFile")})`
+                : `Discard all ${staged() ? "staged " : ""}changes in this file (${key("git.discardFile")})`
+            }
+            onClick={discardThisFile}
           >
-            Discard
+            {baseline() ? "Revert" : "Discard"}
           </button>
           <button
             type="button"
@@ -403,8 +421,8 @@ export default function DiffView(props: { tab: Tab }) {
           <Match when={diff()?.hunks.length === 0}>
             <div class="diff-notice muted">
               <p>
-                No {untrackedItem() ? "" : staged() ? "staged " : "unstaged "}changes in{" "}
-                {parts().name}.
+                No {baseline() || untrackedItem() ? "" : staged() ? "staged " : "unstaged "}changes
+                {baseline() ? " since the session started" : ""} in {parts().name}.
               </p>
               <Show when={otherSide()}>
                 {(o) => (
@@ -473,10 +491,12 @@ export default function DiffView(props: { tab: Tab }) {
                           onClick={(e) => {
                             e.stopPropagation();
                             setCurrentHunk(tabId, i());
-                            void discardHunk(path(), staged(), p.hunk.id);
+                            const b = baseline();
+                            if (b) void revertHunk(b, path(), p.hunk.id);
+                            else void discardHunk(path(), staged(), p.hunk.id);
                           }}
                         >
-                          ↺ Discard
+                          {baseline() ? "↺ Revert" : "↺ Discard"}
                         </button>
                         <button
                           type="button"
@@ -486,11 +506,11 @@ export default function DiffView(props: { tab: Tab }) {
                           onClick={(e) => {
                             e.stopPropagation();
                             setCurrentHunk(tabId, i());
-                            if (diff()?.untracked) void stageFile(path(), false);
+                            if (diff()?.untracked || baseline()) void stageFile(path(), false);
                             else void stageHunk(path(), staged(), p.hunk.id);
                           }}
                         >
-                          {staged() ? "Unstage" : "✓ Stage"}
+                          {staged() ? "Unstage" : baseline() ? "✓ Stage file" : "✓ Stage"}
                         </button>
                       </span>
                     </header>
@@ -563,7 +583,7 @@ export default function DiffView(props: { tab: Tab }) {
             <kbd>{key("git.stageHunk")}</kbd> {staged() ? "unstage" : "stage"}
           </span>
           <span>
-            <kbd>{key("git.discardHunk")}</kbd> discard
+            <kbd>{key("git.discardHunk")}</kbd> {baseline() ? "revert" : "discard"}
           </span>
           <span>
             <kbd>{key("git.undoDiscard")}</kbd> undo

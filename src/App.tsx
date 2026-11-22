@@ -23,6 +23,9 @@ import { installCloseGuard, openLaunchProject, openProject, project } from "./pr
 import { Welcome } from "./project/Welcome";
 import { settings } from "./settings/store";
 import { ConfirmClose } from "./terminal/ConfirmClose";
+import { DragHint } from "./terminal/DragHint";
+import { installTerminalFileDrop } from "./terminal/drop";
+import { HunkNote } from "./terminal/HunkNote";
 import { TerminalPane } from "./terminal/TerminalPane";
 import { applyTheme, resolveTheme } from "./theme";
 
@@ -76,6 +79,7 @@ export function App() {
     const disposers: (() => void)[] = [];
     void installFolderDrop().then((fn) => disposers.push(fn));
     void installCloseGuard().then((fn) => disposers.push(fn));
+    void installTerminalFileDrop().then((fn) => disposers.push(fn));
     onCleanup(() => {
       for (const fn of disposers) fn();
     });
@@ -109,6 +113,8 @@ export function App() {
         <Palette />
       </Show>
       <ConfirmClose />
+      <HunkNote />
+      <DragHint />
       <AskDialog />
       <MenuHost />
       <Toasts />

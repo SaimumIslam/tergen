@@ -10,6 +10,7 @@ use std::sync::Arc;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tergen_core::process::DEFAULT_GRACE;
+use tergen_core::profiles::{self, LaunchError, ProfileInfo};
 use tergen_core::pty::{ExitInfo, PtySession, SpawnSpec};
 use tergen_core::shell_env;
 
@@ -20,6 +21,8 @@ pub const EXIT_EVENT: &str = "session://exit";
 pub struct SpawnRequest {
     /// Working directory; defaults to the home directory.
     cwd: Option<String>,
+    /// Profile id ("shell", "claude", "custom:<name>"); default the shell.
+    profile: Option<String>,
     cols: u16,
     rows: u16,
 }
@@ -83,24 +86,49 @@ pub async fn session_spawn(
     output: Channel<InvokeResponseBody>,
 ) -> IpcResult<SessionInfo> {
     let state = app.state::<AppState>();
-    let shell_override = state.settings.lock().unwrap().settings().terminal_shell.clone();
-    let program = shell_env::default_shell(shell_override.as_deref());
-    let args = shell_env::shell_args(&program);
-    let cwd = request.cwd.map(PathBuf::from).filter(|p| p.is_dir()).unwrap_or_else(home_dir);
-    let command =
-        std::iter::once(program.clone()).chain(args.clone()).collect::<Vec<_>>().join(" ");
+    let settings = state.settings.lock().unwrap().settings().clone();
+    let base = request.cwd.map(PathBuf::from).filter(|p| p.is_dir()).unwrap_or_else(home_dir);
+    let mut env = tauri::async_runtime::spawn_blocking(session_env)
+        .await
+        .map_err(|e| IpcError::Internal(e.to_string()))?;
+
+    let profile = request.profile.filter(|p| p != profiles::SHELL_ID);
+    let (program, args, cwd, command) = match profile {
+        None => {
+            let program = shell_env::default_shell(settings.terminal_shell.as_deref());
+            let args = shell_env::shell_args(&program);
+            let command =
+                std::iter::once(program.clone()).chain(args.clone()).collect::<Vec<_>>().join(" ");
+            (program, args, base, command)
+        }
+        Some(id) => {
+            // PATH lookup may wait for the login environment.
+            let launch = tauri::async_runtime::spawn_blocking(move || {
+                profiles::launch(&settings, &id, &base)
+            })
+            .await
+            .map_err(|e| IpcError::Internal(e.to_string()))?
+            .map_err(|e| match e {
+                LaunchError::NotFound { .. } => IpcError::CommandNotFound(e.to_string()),
+                LaunchError::Unknown(_) => IpcError::NotFound(e.to_string()),
+            })?;
+            if !launch.cwd.is_dir() {
+                return Err(IpcError::Spawn(format!(
+                    "The profile's folder doesn't exist: {}",
+                    launch.cwd.display()
+                )));
+            }
+            for (k, v) in launch.env {
+                env.retain(|(ek, _)| ek != &k);
+                env.push((k, v));
+            }
+            (launch.program, launch.args, launch.cwd, launch.display)
+        }
+    };
     let id = state.next_session_id.fetch_add(1, Ordering::Relaxed) + 1;
 
-    let spec = SpawnSpec {
-        program,
-        args,
-        cwd: cwd.clone(),
-        env: tauri::async_runtime::spawn_blocking(session_env)
-            .await
-            .map_err(|e| IpcError::Internal(e.to_string()))?,
-        cols: request.cols,
-        rows: request.rows,
-    };
+    let spec =
+        SpawnSpec { program, args, cwd: cwd.clone(), env, cols: request.cols, rows: request.rows };
 
     let exit_app = app.clone();
     let session = PtySession::spawn(
@@ -169,4 +197,66 @@ pub async fn session_close(app: AppHandle, id: u32) -> IpcResult<()> {
     tauri::async_runtime::spawn_blocking(move || session.close(DEFAULT_GRACE))
         .await
         .map_err(|e| IpcError::Internal(e.to_string()))
+}
+
+/// Every profile with whether its command is installed (features.md §3.3).
+#[tauri::command]
+pub async fn profiles_list(app: AppHandle) -> IpcResult<Vec<ProfileInfo>> {
+    let settings = app.state::<AppState>().settings.lock().unwrap().settings().clone();
+    tauri::async_runtime::spawn_blocking(move || profiles::list(&settings))
+        .await
+        .map_err(|e| IpcError::Internal(e.to_string()))
+}
+
+/// A path printed in terminal output that names a file in the project.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolvedPath {
+    /// Project-relative, `/`-separated.
+    path: String,
+}
+
+/// Check which of `paths` (as printed, relative to `cwd`) are files inside
+/// the open project. Used for clickable terminal links (§3.5).
+#[tauri::command]
+pub async fn terminal_resolve_paths(
+    app: AppHandle,
+    cwd: String,
+    paths: Vec<String>,
+) -> IpcResult<Vec<Option<ResolvedPath>>> {
+    let root = app.state::<AppState>().project.lock().unwrap().as_ref().map(|p| p.root.clone());
+    let Some(root) = root else { return Ok(paths.iter().map(|_| None).collect()) };
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = std::fs::canonicalize(&root).unwrap_or(root);
+        let home = home_dir();
+        Ok(paths
+            .iter()
+            .take(200)
+            .map(|p| {
+                let candidate = if let Some(rest) = p.strip_prefix("~/") {
+                    home.join(rest)
+                } else {
+                    PathBuf::from(&cwd).join(p)
+                };
+                let real = std::fs::canonicalize(&candidate).ok()?;
+                if !real.is_file() {
+                    return None;
+                }
+                let rel = tergen_core::workspace::relative(&root, &real)?;
+                (!rel.is_empty()).then_some(ResolvedPath { path: rel })
+            })
+            .collect())
+    })
+    .await
+    .map_err(|e| IpcError::Internal(e.to_string()))?
+}
+
+/// Open an http(s) link from terminal output in the system browser.
+#[tauri::command]
+pub fn open_url(app: AppHandle, url: String) -> IpcResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err(IpcError::Invalid("Only web links can be opened.".into()));
+    }
+    app.opener().open_url(url, None::<&str>).map_err(|e| IpcError::Internal(e.to_string()))
 }

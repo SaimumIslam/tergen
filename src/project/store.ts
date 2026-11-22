@@ -21,6 +21,7 @@ import {
   refresh,
   resetTree,
 } from "../explorer/tree";
+import { clearBaselines } from "../git/baselines";
 import { scheduleGitRefresh, setGitProject } from "../git/store";
 import {
   EVENTS,
@@ -33,6 +34,7 @@ import {
   type RecentProject,
 } from "../ipc";
 import { ask } from "../layout/Confirm";
+import { defaultProfile, loadProfiles } from "../terminal/profiles";
 import { closeSession, newSession, sessions } from "../terminal/sessions";
 
 interface SavedState {
@@ -124,7 +126,8 @@ export async function openProject(path: string): Promise<boolean> {
     await resetTree(saved?.explorer?.expanded ?? []);
     restoreTabs(saved?.editor);
     // Processes are never restarted from saved state; a fresh shell starts here.
-    newSession({ cwd: info.root });
+    const profile = (await loadProfiles().then(() => defaultProfile())).id;
+    newSession({ cwd: info.root, profile });
     void loadRecents();
     document.title = `${info.name} — tergen`;
     return true;
@@ -162,6 +165,7 @@ export async function closeProject(): Promise<boolean> {
   for (const s of [...sessions()]) await closeSession(s.id, true);
   clearTree();
   setGitProject(false);
+  clearBaselines();
   await ipc.projectClose();
   setProject(null);
   document.title = "tergen";

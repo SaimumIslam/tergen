@@ -10,6 +10,7 @@ import {
   project,
   recents,
 } from "../project/store";
+import { AttentionPill } from "../terminal/AttentionPill";
 import { type MenuItem, showMenuAt } from "./Menu";
 
 async function projectMenu(el: HTMLElement) {
@@ -66,6 +67,7 @@ export function TitleBar() {
         <kbd>{searchKey()}</kbd>
       </button>
       <div class="titlebar-right" data-tauri-drag-region>
+        <AttentionPill />
         <Show when={project()}>
           <button
             type="button"

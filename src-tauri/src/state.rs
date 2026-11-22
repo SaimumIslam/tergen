@@ -34,4 +34,6 @@ pub struct AppState {
     pub self_writes: Arc<SelfWrites>,
     /// Discard undo stacks, per project (features.md §8.4).
     pub discards: Arc<DiscardStore>,
+    /// Session baselines (features.md §8.2).
+    pub baselines: Arc<crate::baselines::Baselines>,
 }

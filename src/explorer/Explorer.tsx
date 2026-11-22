@@ -8,6 +8,7 @@ import { decorations, findItem } from "../git/store";
 import { type DirEntry, errorMessage, ipc } from "../ipc";
 import { type MenuItem, showMenu } from "../layout/Menu";
 import { project } from "../project/store";
+import { startPathDrag } from "../terminal/drop";
 import {
   collapse,
   collapseAll,
@@ -161,6 +162,9 @@ function EntryRow(props: { entry: DirEntry; depth: number }) {
       onClick={() => {
         setSelected(e().path);
         open();
+      }}
+      onPointerDown={(ev) => {
+        if (!renaming()) startPathDrag(ev, e().path, isDir());
       }}
       onContextMenu={(ev) => {
         ev.preventDefault();

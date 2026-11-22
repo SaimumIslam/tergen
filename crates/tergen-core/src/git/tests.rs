@@ -300,3 +300,122 @@ fn parses_branch_header() {
     assert_eq!(st.branch.oid.as_deref(), Some("1234567"));
     assert_eq!((st.branch.ahead, st.branch.behind), (2, 1));
 }
+
+// ---------- session baselines ----------
+
+#[test]
+fn snapshot_leaves_the_real_index_alone_and_sees_only_later_changes() {
+    let Some(f) = Fixture::new() else { return };
+    f.write("a.txt", &lines(20));
+    f.write("b.txt", "b\n");
+    f.commit_all();
+    // Uncommitted work before the session: a staged edit and an untracked file.
+    f.write("a.txt", &two_hunks(20));
+    f.git(&["add", "a.txt"]);
+    f.write("mine.txt", "mine\n");
+    let index_before = fs::read(f.root.join(".git/index")).unwrap();
+
+    let repo = f.repo();
+    let tmp = tempfile::tempdir().unwrap();
+    let idx = tmp.path().join("snap.index");
+    let base = repo.snapshot(&idx).unwrap();
+    assert_eq!(fs::read(f.root.join(".git/index")).unwrap(), index_before);
+    let (files, _) = repo.tree_size(&base).unwrap();
+    assert_eq!(files, 3);
+
+    // The "agent" edits b.txt, adds new.txt, deletes mine.txt.
+    f.write("b.txt", "b\nmore\n");
+    f.write("new.txt", "fresh\n");
+    fs::remove_file(f.root.join("mine.txt")).unwrap();
+    let now = repo.snapshot(&idx).unwrap();
+    assert_eq!(fs::read(f.root.join(".git/index")).unwrap(), index_before);
+
+    let mut changes = repo.changes_between(&base, &now).unwrap();
+    changes.sort_by(|a, b| a.path.cmp(&b.path));
+    let summary: Vec<_> = changes.iter().map(|c| (c.path.as_str(), c.status)).collect();
+    assert_eq!(summary, [("b.txt", 'M'), ("mine.txt", 'D'), ("new.txt", 'A')]);
+    assert_eq!(changes[0].added, Some(1));
+
+    let d = repo.diff_between(&base, &now, "b.txt").unwrap();
+    assert_eq!(d.hunks.len(), 1);
+    assert_eq!((d.added, d.removed), (1, 0));
+    let d = repo.diff_between(&base, &now, "new.txt").unwrap();
+    assert!(d.notes.contains(&"new file".to_string()));
+
+    // Reverting the hunk restores the baseline text; undo re-applies it.
+    let hunk = repo.diff_between(&base, &now, "b.txt").unwrap().hunks[0].id.clone();
+    let undo = repo.prepare_hunk_revert(&base, &now, "b.txt", &hunk).unwrap();
+    repo.apply_discard(&undo).unwrap();
+    assert_eq!(f.read("b.txt"), "b\n");
+    repo.restore(&undo.patch, undo.index).unwrap();
+    assert_eq!(f.read("b.txt"), "b\nmore\n");
+
+    // Reverting a deleted file brings it back.
+    let now = repo.snapshot(&idx).unwrap();
+    let d = repo.prepare_file_revert(&base, &now, "mine.txt").unwrap();
+    repo.apply_discard(&d).unwrap();
+    assert_eq!(f.read("mine.txt"), "mine\n");
+    // The user's staged work is still staged.
+    assert_eq!(fs::read(f.root.join(".git/index")).unwrap(), index_before);
+}
+
+#[test]
+fn snapshot_in_a_subfolder_project_and_before_the_first_commit() {
+    let Some(f) = Fixture::new() else { return };
+    f.write("web/app.ts", "x\n");
+    f.write("server/main.rs", "fn main() {}\n");
+    let repo = Repo::discover(&f.git, &f.root.join("web")).unwrap().unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let idx = tmp.path().join("i");
+    let head = repo.head_tree().unwrap();
+    let base = repo.snapshot(&idx).unwrap();
+    let all = repo.changes_between(&head, &base).unwrap();
+    assert_eq!(all.iter().map(|c| c.path.as_str()).collect::<Vec<_>>(), ["app.ts"]);
+
+    f.write("web/app.ts", "y\n");
+    f.write("server/main.rs", "changed\n");
+    let now = repo.snapshot(&idx).unwrap();
+    let c = repo.changes_between(&base, &now).unwrap();
+    assert_eq!(c.len(), 1);
+    assert_eq!((c[0].path.as_str(), c[0].status), ("app.ts", 'M'));
+}
+
+#[test]
+fn renames_since_baseline_pair_up() {
+    let Some(f) = Fixture::new() else { return };
+    f.write("old.txt", &lines(30));
+    f.commit_all();
+    let repo = f.repo();
+    let tmp = tempfile::tempdir().unwrap();
+    let idx = tmp.path().join("i");
+    let base = repo.snapshot(&idx).unwrap();
+    fs::rename(f.root.join("old.txt"), f.root.join("new.txt")).unwrap();
+    let now = repo.snapshot(&idx).unwrap();
+    let c = repo.changes_between(&base, &now).unwrap();
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0].status, 'R');
+    assert_eq!(c[0].orig_path.as_deref(), Some("old.txt"));
+    let d = repo.diff_between(&base, &now, "new.txt").unwrap();
+    assert_eq!(d.old_path.as_deref(), Some("old.txt"));
+}
+
+#[test]
+fn file_snapshots_list_changes_without_git() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    fs::write(root.join("a.tf"), "a").unwrap();
+    fs::write(root.join("gone.tf"), "g").unwrap();
+    fs::create_dir(root.join("node_modules")).unwrap();
+    fs::write(root.join("node_modules/x.js"), "x").unwrap();
+    let ex = vec!["node_modules".to_string()];
+    let base = snapshot::FileSnapshot::take(root, &ex);
+    assert_eq!(base.len(), 2);
+    fs::write(root.join("a.tf"), "changed").unwrap();
+    fs::remove_file(root.join("gone.tf")).unwrap();
+    fs::create_dir(root.join("modules")).unwrap();
+    fs::write(root.join("modules/cdn.tf"), "c").unwrap();
+    fs::write(root.join("node_modules/y.js"), "y").unwrap();
+    let now = snapshot::FileSnapshot::take(root, &ex);
+    let c: Vec<_> = base.changes(&now).into_iter().map(|c| (c.path, c.status)).collect();
+    assert_eq!(c, [("a.tf".into(), 'M'), ("gone.tf".into(), 'D'), ("modules/cdn.tf".into(), 'A')]);
+}

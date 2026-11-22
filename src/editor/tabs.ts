@@ -77,8 +77,11 @@ export interface Tab {
   conflict: boolean;
   /** Showing the disk version inline to merge per hunk. */
   comparing: boolean;
-  /** Set on diff tabs: which side of the index is shown. */
-  diff: { staged: boolean } | null;
+  /**
+   * Set on diff tabs: which side of the index is shown, or (with
+   * `baseline`) changes since a session baseline (features.md §8.2).
+   */
+  diff: { staged: boolean; baseline?: string } | null;
   lastActive: number;
 }
 
@@ -386,18 +389,20 @@ function insertTab(tab: Tab) {
  * Show the diff of a file. One unpinned diff tab is reused, like a preview,
  * so reviewing many files doesn't pile up tabs. Returns the tab id.
  */
-export function openDiff(path: string, staged: boolean): string {
-  let tab = store.tabs.find((t) => t.diff && t.path === path && t.diff.staged === staged);
+export function openDiff(path: string, staged: boolean, baseline?: string): string {
+  let tab = store.tabs.find(
+    (t) => t.diff && t.path === path && t.diff.staged === staged && t.diff.baseline === baseline,
+  );
   if (!tab) {
     const preview = store.tabs.find((t) => t.diff && !t.pinned);
     if (preview) {
       update(preview.id, (t) => {
         t.path = path;
-        t.diff = { staged };
+        t.diff = { staged, baseline };
       });
       tab = preview;
     } else {
-      tab = { ...newTab("project", path, "diff"), diff: { staged } };
+      tab = { ...newTab("project", path, "diff"), diff: { staged, baseline } };
       insertTab(tab);
     }
   }

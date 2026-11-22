@@ -16,13 +16,13 @@ use tergen_core::workspace;
 /// the discard can be undone without digging in the trash.
 const KEEP_UNTRACKED_BYTES: u64 = 20 * 1024 * 1024;
 
-struct Ctx {
-    root: PathBuf,
+pub(crate) struct Ctx {
+    pub(crate) root: PathBuf,
     git_path: Option<String>,
     discards: Arc<DiscardStore>,
 }
 
-fn ctx(state: &AppState) -> IpcResult<Ctx> {
+pub(crate) fn ctx(state: &AppState) -> IpcResult<Ctx> {
     let root = state
         .project
         .lock()
@@ -39,7 +39,7 @@ impl Ctx {
         Git::find(self.git_path.as_deref()).ok_or(GitError::Missing)
     }
 
-    fn repo(&self) -> Result<Repo, GitError> {
+    pub(crate) fn repo(&self) -> Result<Repo, GitError> {
         Repo::discover(&self.git()?, &self.root)?.ok_or(GitError::NotRepo)
     }
 }
@@ -127,7 +127,12 @@ pub async fn git_unstage_file(path: String, state: State<'_, AppState>) -> IpcRe
 // ---------- discard ----------
 
 /// Keep the patch first, then discard: if keeping it fails, nothing is lost.
-fn discard_tracked(c: &Ctx, repo: &Repo, path: &str, d: Discarded) -> IpcResult<Discard> {
+pub(crate) fn discard_tracked(
+    c: &Ctx,
+    repo: &Repo,
+    path: &str,
+    d: Discarded,
+) -> IpcResult<Discard> {
     let what = match d.lines {
         Some((a, b)) if a == b => format!("line {a}"),
         Some((a, b)) => format!("lines {a}–{b}"),

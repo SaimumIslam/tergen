@@ -16,7 +16,8 @@ export interface IpcError {
     | "git_missing"
     | "not_repo"
     | "git"
-    | "stale";
+    | "stale"
+    | "command_not_found";
   message: string;
 }
 
@@ -30,6 +31,24 @@ export interface SessionInfo {
   pid: number | null;
   command: string;
   cwd: string;
+}
+
+/** A session profile (features.md §3.3). */
+export interface ProfileInfo {
+  /** "shell", a built-in agent id ("claude"), or "custom:<name>". */
+  id: string;
+  name: string;
+  kind: "shell" | "agent" | "custom";
+  command: string;
+  args: string[];
+  /** Command line as typed, for display and error messages. */
+  display: string;
+  available: boolean;
+  resolved: string | null;
+  /** Install command for a missing built-in agent. */
+  install: string | null;
+  headless: boolean;
+  isDefault: boolean;
 }
 
 export interface SessionExit {
@@ -109,6 +128,22 @@ export interface DiffHunk {
   section: string;
   /** As git prints them: first char " ", "+", "-" or "\\". */
   lines: string[];
+}
+
+export interface BaselineInfo {
+  key: string;
+  at: number;
+  /** "git": diffs available; "files": list only (no git, design 3b). */
+  kind: "git" | "files";
+  files: number;
+  bytes: number;
+  truncated: boolean;
+  canUndo: boolean;
+}
+
+export interface BaselineChanges {
+  kind: "git" | "files";
+  changes: GitChange[];
 }
 
 export interface FileDiff {
@@ -211,7 +246,7 @@ export const ipc = {
 
   /** Start a shell. `onOutput` receives raw PTY bytes; ack them after use. */
   sessionSpawn: async (
-    request: { cwd?: string; cols: number; rows: number },
+    request: { cwd?: string; profile?: string; cols: number; rows: number },
     onOutput: (bytes: Uint8Array) => void,
   ): Promise<SessionInfo> => {
     if (!inTauri) throw { code: "spawn", message: "Terminals need the tergen app." };
@@ -233,6 +268,26 @@ export const ipc = {
   sessionBusy: (id: number): Promise<string | null> => call("session_busy", { id }),
 
   sessionClose: (id: number): Promise<void> => call("session_close", { id }),
+
+  profilesList: (): Promise<ProfileInfo[]> =>
+    inTauri ? call("profiles_list") : Promise.resolve([]),
+
+  /** Which printed paths are files in the project (null = not a link). */
+  terminalResolvePaths: (cwd: string, paths: string[]): Promise<({ path: string } | null)[]> =>
+    inTauri
+      ? call("terminal_resolve_paths", { cwd, paths })
+      : Promise.resolve(paths.map(() => null)),
+
+  openUrl: (url: string): Promise<void> => call("open_url", { url }),
+
+  /** OS notification; asks for permission the first time. */
+  notify: async (title: string, body: string): Promise<void> => {
+    if (!inTauri) return;
+    const n = await import("@tauri-apps/plugin-notification");
+    let granted = await n.isPermissionGranted();
+    if (!granted) granted = (await n.requestPermission()) === "granted";
+    if (granted) n.sendNotification({ title, body });
+  },
 
   clipboardRead: async (): Promise<string> => {
     const { readText } = await import("@tauri-apps/plugin-clipboard-manager");
@@ -291,6 +346,20 @@ export const ipc = {
   gitStatus: (): Promise<GitState> =>
     inTauri ? call("git_status") : Promise.resolve({ state: "notRepo" }),
   gitDiff: (path: string, staged: boolean): Promise<FileDiff> => call("git_diff", { path, staged }),
+
+  // Session baselines (features.md §8.2). `key` is a session id or "head".
+  baselineTake: (key: string, reset = false): Promise<BaselineInfo> =>
+    call("baseline_take", { key, reset }),
+  baselineUndoReset: (key: string): Promise<BaselineInfo> => call("baseline_undo_reset", { key }),
+  baselineDrop: (key: string): Promise<void> =>
+    inTauri ? call("baseline_drop", { key }) : Promise.resolve(),
+  baselineChanges: (key: string): Promise<BaselineChanges> => call("baseline_changes", { key }),
+  baselineDiff: (key: string, path: string): Promise<FileDiff> =>
+    call("baseline_diff", { key, path }),
+  baselineDiscardHunk: (key: string, path: string, id: string): Promise<Discard> =>
+    call("baseline_discard_hunk", { key, path, id }),
+  baselineDiscardFile: (key: string, path: string): Promise<Discard> =>
+    call("baseline_discard_file", { key, path }),
   gitStageHunk: (path: string, id: string): Promise<void> => call("git_stage_hunk", { path, id }),
   gitUnstageHunk: (path: string, id: string): Promise<void> =>
     call("git_unstage_hunk", { path, id }),

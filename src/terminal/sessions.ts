@@ -7,28 +7,42 @@ import type { FitAddon } from "@xterm/addon-fit";
 import type { Terminal } from "@xterm/xterm";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce } from "solid-js/store";
-import { platform, showToast } from "../app/state";
-import { EVENTS, errorMessage, ipc, listen, type SessionExit } from "../ipc";
+import { platform, showToast, terminalVisible } from "../app/state";
+import { openFile } from "../editor/tabs";
+import { EVENTS, errorMessage, ipc, isIpcError, listen, type SessionExit } from "../ipc";
+import { project } from "../project/store";
 import { settings } from "../settings/store";
 import { resolveTheme } from "../theme";
 import { nextDefaultName } from "./format";
+import { cwdFromOsc7, findLinks, notificationFromOsc } from "./links";
+import { profileById, shortName } from "./profiles";
 import { xtermTheme } from "./theme";
 
 export type SessionStatus = "starting" | "running" | "exited" | "failed";
 
 export interface Session {
   id: string;
+  /** Profile label shown on the tab ("Claude", "Shell"). */
   profile: string;
+  /** Profile id passed to the backend ("shell", "claude", "custom:Backend"). */
+  profileId: string;
   /** Name given by default ("Shell 2"); shown when there is no custom name. */
   defaultName: string;
   customName?: string;
   status: SessionStatus;
   backendId?: number;
   command?: string;
+  /** Current directory: where it started, then what the shell reports (OSC 7). */
   cwd?: string;
+  /** Directory requested at creation; restarts use it again. */
+  startCwd?: string;
   startedAt?: number;
   exit?: { code: number | null; signal: string | null; at: number };
   error?: string;
+  /** The profile's command isn't on PATH (designs 2e / 6a). */
+  notFound?: boolean;
+  /** Bell or OSC 9/777 while the session wasn't being looked at (§3.4). */
+  attention?: { message: string; at: number };
 }
 
 export const sessionName = (s: Session): string => s.customName || s.defaultName;
@@ -38,6 +52,8 @@ const [activeId, setActiveId] = createSignal<string | null>(null);
 /** Session waiting for "Stop and close?" confirmation. */
 const [confirmClose, setConfirmClose] = createSignal<{ id: string; program: string } | null>(null);
 const [renamingId, setRenamingId] = createSignal<string | null>(null);
+/** Last terminal that had keyboard focus: where context is sent (§4). */
+const [lastFocusedId, setLastFocusedId] = createSignal<string | null>(null);
 
 export { activeId, confirmClose, renamingId, setConfirmClose, setRenamingId };
 export const sessions = (): Session[] => store.sessions;
@@ -112,7 +128,8 @@ createRoot(() =>
 
 /** Create a session tab. Its terminal starts when `attach` mounts it. */
 export function newSession(opts: { cwd?: string; profile?: string } = {}): string {
-  const profile = opts.profile ?? "Shell";
+  const profileId = opts.profile ?? "shell";
+  const profile = shortName(profileById(profileId), profileId === "shell" ? "Shell" : profileId);
   const id = `s${nextUiId++}`;
   const taken = store.sessions.map(sessionName);
   setStore("sessions", (list) => [
@@ -120,6 +137,7 @@ export function newSession(opts: { cwd?: string; profile?: string } = {}): strin
     {
       id,
       profile,
+      profileId,
       defaultName: nextDefaultName(profile, taken),
       status: "starting",
       cwd: opts.cwd,
@@ -182,6 +200,12 @@ export async function attach(id: string, host: HTMLElement): Promise<void> {
       ipc.sessionWrite(s.backendId, { bytes }).catch(() => {});
     }
   });
+  term.textarea?.addEventListener("focus", () => {
+    setLastFocusedId(id);
+    clearAttention(id);
+  });
+  installSequences(id, term);
+  installLinks(id, term);
   term.onResize(({ cols, rows }) => {
     const s = find(id);
     if (s?.status === "running" && s.backendId !== undefined) {
@@ -211,6 +235,7 @@ async function start(id: string): Promise<void> {
     x.status = "starting";
     x.exit = undefined;
     x.error = undefined;
+    x.notFound = undefined;
   });
 
   let backendId: number | undefined;
@@ -221,7 +246,7 @@ async function start(id: string): Promise<void> {
 
   try {
     const info = await ipc.sessionSpawn(
-      { cwd: s.cwd, cols: rt.term.cols, rows: rt.term.rows },
+      { cwd: s.startCwd ?? s.cwd, profile: s.profileId, cols: rt.term.cols, rows: rt.term.rows },
       (bytes) => rt.term.write(bytes, () => ack(bytes.length)),
     );
     backendId = info.id;
@@ -233,6 +258,7 @@ async function start(id: string): Promise<void> {
     update(id, (x) => {
       x.backendId = info.id;
       x.command = info.command;
+      x.startCwd ??= x.cwd;
       x.cwd = info.cwd;
       x.status = "running";
       x.startedAt = Date.now();
@@ -247,6 +273,7 @@ async function start(id: string): Promise<void> {
     update(id, (x) => {
       x.status = "failed";
       x.error = errorMessage(e);
+      x.notFound = isIpcError(e) && e.code === "command_not_found";
     });
   }
 }
@@ -316,6 +343,7 @@ function disposeRuntime(id: string) {
 export function activate(id: string): void {
   if (!find(id)) return;
   setActiveId(id);
+  clearAttention(id);
   queueMicrotask(() => {
     const rt = runtimes.get(id);
     if (rt) {
@@ -361,4 +389,178 @@ export async function pasteClipboard(): Promise<void> {
   const text = await ipc.clipboardRead().catch(() => "");
   // term.paste applies bracketed paste when the program asked for it.
   if (text) rt.term.paste(text);
+}
+
+// ---------- attention, cwd (features.md §3.4) ----------
+
+/** The session is on screen and the window has focus. */
+function isWatched(id: string): boolean {
+  return activeId() === id && terminalVisible() && document.hasFocus();
+}
+
+export function clearAttention(id: string): void {
+  if (find(id)?.attention) update(id, (x) => (x.attention = undefined));
+}
+
+export const attentionSessions = (): Session[] => store.sessions.filter((s) => s.attention);
+
+const lastNotified = new Map<string, number>();
+/** Session whose OS notification was shown last; focusing the window opens it. */
+let notifiedSession: { id: string; at: number } | null = null;
+
+function raiseAttention(id: string, message: string) {
+  const s = find(id);
+  if (!s) return;
+  const windowFocused = document.hasFocus();
+  if (!isWatched(id)) update(id, (x) => (x.attention = { message, at: Date.now() }));
+  if (windowFocused || !settings()["agent.notifications"]) return;
+  // Agents ring more than once per prompt; one notification per few seconds.
+  const now = Date.now();
+  if (now - (lastNotified.get(id) ?? 0) < 5000) return;
+  lastNotified.set(id, now);
+  notifiedSession = { id, at: now };
+  void ipc.notify(sessionName(s), message).catch(() => {});
+}
+
+// Clicking a notification brings the window forward; show that session.
+window.addEventListener("focus", () => {
+  const n = notifiedSession;
+  notifiedSession = null;
+  if (n && Date.now() - n.at < 60_000 && find(n.id)?.attention) activate(n.id);
+  else {
+    const id = activeId();
+    if (id && terminalVisible()) clearAttention(id);
+  }
+});
+
+function installSequences(id: string, term: Terminal) {
+  term.onBell(() => raiseAttention(id, "needs input"));
+  term.parser.registerOscHandler(9, (data) => {
+    const n = notificationFromOsc(9, data);
+    if (n) raiseAttention(id, n.body || "needs input");
+    return !!n;
+  });
+  term.parser.registerOscHandler(777, (data) => {
+    const n = notificationFromOsc(777, data);
+    if (n) raiseAttention(id, [n.title, n.body].filter(Boolean).join(": ") || "needs input");
+    return !!n;
+  });
+  term.parser.registerOscHandler(7, (data) => {
+    const cwd = cwdFromOsc7(data);
+    if (cwd) update(id, (x) => (x.cwd = cwd));
+    return true;
+  });
+}
+
+// ---------- clickable output (features.md §3.5) ----------
+
+type Resolved = { path: string } | null;
+const resolveCache = new Map<string, { at: number; value: Promise<Resolved> }>();
+const RESOLVE_TTL = 10_000;
+
+/** Batch path lookups for one line into one backend call. */
+function resolvePaths(cwd: string, paths: string[]): Promise<Resolved[]> {
+  const now = Date.now();
+  const missing: string[] = [];
+  for (const p of paths) {
+    const hit = resolveCache.get(`${cwd}\0${p}`);
+    if (!hit || now - hit.at > RESOLVE_TTL) missing.push(p);
+  }
+  if (missing.length) {
+    const batch = ipc.terminalResolvePaths(cwd, missing).catch(() => missing.map(() => null));
+    missing.forEach((p, i) => {
+      resolveCache.set(`${cwd}\0${p}`, { at: now, value: batch.then((r) => r[i] ?? null) });
+    });
+    if (resolveCache.size > 2000) resolveCache.clear();
+  }
+  return Promise.all(
+    paths.map((p) => resolveCache.get(`${cwd}\0${p}`)?.value ?? Promise.resolve(null)),
+  );
+}
+
+function installLinks(id: string, term: Terminal) {
+  term.registerLinkProvider({
+    provideLinks(y, callback) {
+      const line = term.buffer.active.getLine(y - 1);
+      if (!line) return callback(undefined);
+      // String index → cell column, so wide characters don't shift links.
+      let text = "";
+      const cellAt: number[] = [];
+      for (let x = 0; x < term.cols; x++) {
+        const cell = line.getCell(x);
+        if (!cell || cell.getWidth() === 0) continue;
+        const chars = cell.getChars() || " ";
+        for (let i = 0; i < chars.length; i++) cellAt.push(x);
+        text += chars;
+      }
+      const matches = findLinks(text.trimEnd());
+      if (!matches.length) return callback(undefined);
+      const range = (start: number, end: number) => ({
+        start: { x: (cellAt[start] ?? 0) + 1, y },
+        end: { x: (cellAt[end - 1] ?? 0) + 1, y },
+      });
+      const links = matches
+        .filter((m) => m.kind === "url")
+        .map((m) => ({
+          range: range(m.start, m.end),
+          text: m.text,
+          decorations: { underline: true, pointerCursor: true },
+          activate: () =>
+            void ipc.openUrl(m.text).catch((e) => showToast(errorMessage(e), "error")),
+        }));
+      const paths = matches.filter((m) => m.kind === "path");
+      const cwd = find(id)?.cwd ?? project()?.root;
+      if (!paths.length || !cwd || !project()) return callback(links.length ? links : undefined);
+      void resolvePaths(
+        cwd,
+        paths.map((m) => m.path as string),
+      ).then((resolved) => {
+        paths.forEach((m, i) => {
+          const r = resolved[i];
+          if (!r) return;
+          links.push({
+            range: range(m.start, m.end),
+            text: m.text,
+            decorations: { underline: true, pointerCursor: true },
+            activate: () => void openFile(r.path, { line: m.line, col: m.col }),
+          });
+        });
+        callback(links.length ? links : undefined);
+      });
+    },
+  });
+}
+
+// ---------- sending context (features.md §4) ----------
+
+/** Where context goes: the last focused live session, else the active one. */
+export function sendTarget(): Session | undefined {
+  const live = (s: Session | undefined) => (s?.status === "running" ? s : undefined);
+  const last = lastFocusedId();
+  return (
+    live(last ? find(last) : undefined) ??
+    live(activeSession()) ??
+    store.sessions.find((s) => s.status === "running")
+  );
+}
+
+/**
+ * Insert text into a session without pressing Enter. xterm's paste wraps it
+ * in bracketed paste when the program asked for that, so newlines inside
+ * are never executed; the trailing newline is always stripped.
+ */
+export function insertText(id: string, text: string): boolean {
+  const rt = runtimes.get(id);
+  const s = find(id);
+  if (!rt || s?.status !== "running") return false;
+  rt.term.paste(text.replace(/\r?\n$/, ""));
+  return true;
+}
+
+/** Shown in tooltips while dragging; null without a running session. */
+export function sessionAt(x: number, y: number): Session | undefined {
+  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-session]");
+  const id = el?.dataset.session;
+  const s = id ? find(id) : undefined;
+  return s?.status === "running" ? s : undefined;
 }

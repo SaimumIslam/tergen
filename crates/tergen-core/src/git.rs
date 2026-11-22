@@ -713,11 +713,34 @@ impl Repo {
 
     /// The diff of one file: unstaged (index → work tree) or staged (HEAD → index).
     pub fn diff(&self, path: &str, staged: bool) -> Result<FileDiff> {
-        let mut d = FileDiff { path: path.to_string(), staged, ..Default::default() };
+        let d = FileDiff { path: path.to_string(), staged, ..Default::default() };
         if !staged && self.is_untracked(path)? {
             return self.untracked_diff(d);
         }
         let out = self.raw_diff(path, staged, &["-U3"])?;
+        let rp = self.to_repo(path);
+        self.build_diff(d, &out, |d| {
+            let old = d.old_path.as_deref().map(|p| self.to_repo(p)).unwrap_or_else(|| rp.clone());
+            if staged {
+                (self.blob_size(&format!("HEAD:{old}")), self.blob_size(&format!(":{rp}")))
+            } else {
+                (
+                    self.blob_size(&format!(":{rp}")),
+                    std::fs::metadata(self.top.join(&rp)).ok().map(|m| m.len()),
+                )
+            }
+        })
+    }
+
+    /// Fill `d` from `git diff` output for one file. `sizes` gives the old and
+    /// new size of a binary file.
+    fn build_diff(
+        &self,
+        mut d: FileDiff,
+        out: &[u8],
+        sizes: impl FnOnce(&FileDiff) -> (Option<u64>, Option<u64>),
+    ) -> Result<FileDiff> {
+        let path = d.path.clone();
         if out.len() > MAX_DIFF_BYTES {
             d.too_large = true;
             for l in out.split(|b| *b == b'\n') {
@@ -730,7 +753,7 @@ impl Repo {
             }
             return Ok(d);
         }
-        let Some(file) = pick_file(split_files(&out), &self.to_repo(path)) else {
+        let Some(file) = pick_file(split_files(out), &self.to_repo(&path)) else {
             return Ok(d); // no changes (any more)
         };
         d.conflicted = file.header.first().is_some_and(|l| l.starts_with(b"diff --cc "));
@@ -751,15 +774,7 @@ impl Repo {
         d.binary =
             file.header.iter().any(|l| l.starts_with(b"Binary files ") || l == b"GIT binary patch");
         if d.binary {
-            let rp = self.to_repo(path);
-            let old = d.old_path.as_deref().map(|p| self.to_repo(p)).unwrap_or_else(|| rp.clone());
-            if staged {
-                d.old_size = self.blob_size(&format!("HEAD:{old}"));
-                d.new_size = self.blob_size(&format!(":{rp}"));
-            } else {
-                d.old_size = self.blob_size(&format!(":{rp}"));
-                d.new_size = std::fs::metadata(self.top.join(&rp)).ok().map(|m| m.len());
-            }
+            (d.old_size, d.new_size) = sizes(&d);
         }
         (d.added, d.removed) = count_changes(&file);
         d.hunks = file.hunks.iter().map(to_hunk).collect();
@@ -983,6 +998,8 @@ pub fn read_for_undo(path: &Path, limit: u64) -> std::io::Result<Option<Vec<u8>>
     std::fs::File::open(path)?.read_to_end(&mut buf)?;
     Ok(Some(buf))
 }
+
+pub mod snapshot;
 
 #[cfg(test)]
 mod tests;

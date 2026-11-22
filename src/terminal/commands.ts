@@ -1,5 +1,6 @@
 import type { Command } from "../commands/registry";
 import { project } from "../project/store";
+import { defaultProfile } from "./profiles";
 import {
   activeSession,
   closeSession,
@@ -12,6 +13,7 @@ import {
   sessions,
   setRenamingId,
 } from "./sessions";
+import { profileMenu } from "./TerminalPane";
 
 const hasActive = () => !!activeSession();
 
@@ -20,8 +22,23 @@ export const terminalCommands: Command[] = [
     id: "session.new",
     category: "Terminal",
     title: "New Session",
-    // Sessions start in the project folder.
-    run: () => void newSession({ cwd: project()?.root }),
+    // Sessions start in the project folder, with the default profile.
+    run: () => void newSession({ cwd: project()?.root, profile: defaultProfile().id }),
+  },
+  {
+    id: "session.newShell",
+    category: "Terminal",
+    title: "New Shell Session",
+    run: () => void newSession({ cwd: project()?.root, profile: "shell" }),
+  },
+  {
+    id: "session.newWithProfile",
+    category: "Terminal",
+    title: "New Session with Profile…",
+    run: () => {
+      const el = document.querySelector<HTMLElement>(".new-session");
+      if (el) void profileMenu(el);
+    },
   },
   {
     id: "session.next",

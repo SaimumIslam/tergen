@@ -6,6 +6,7 @@ pub mod file_index;
 pub mod git;
 pub mod jsonc;
 pub mod process;
+pub mod profiles;
 pub mod project_state;
 pub mod pty;
 pub mod recent;

@@ -11,6 +11,7 @@ import { errorMessage, ipc } from "../ipc";
 import { projectCommands } from "../project/commands";
 import { project } from "../project/store";
 import { focusActiveTerminal, terminalCommands } from "../terminal/commands";
+import { sendCommands } from "../terminal/send";
 import {
   afterPaint,
   focusArea,
@@ -113,6 +114,7 @@ export function registerBuiltinCommands(): void {
     ...explorerCommands,
     ...projectCommands,
     ...reviewCommands,
+    ...sendCommands,
   ])
     registry.register(c);
 }
