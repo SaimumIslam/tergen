@@ -1,10 +1,25 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::AtomicU32;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use tergen_core::discards::DiscardStore;
+use tergen_core::file_index::FileIndex;
 use tergen_core::process::ProcessRegistry;
+use tergen_core::project_state::ProjectStateStore;
 use tergen_core::pty::PtySession;
+use tergen_core::recent::RecentStore;
 use tergen_core::settings::SettingsStore;
+use tergen_core::watcher::{ProjectWatcher, SelfWrites};
+
+/// The project open in this window.
+pub struct Project {
+    pub root: PathBuf,
+    /// Quick Open file list, built on first use.
+    pub index: Arc<Mutex<Option<FileIndex>>>,
+    /// Live file sync; None if the OS watcher could not start.
+    pub _watcher: Option<ProjectWatcher>,
+}
 
 pub struct AppState {
     pub started: Instant,
@@ -12,4 +27,11 @@ pub struct AppState {
     pub processes: Arc<ProcessRegistry>,
     pub sessions: Mutex<HashMap<u32, Arc<PtySession>>>,
     pub next_session_id: AtomicU32,
+    pub project: Mutex<Option<Project>>,
+    pub recent: Arc<RecentStore>,
+    pub project_state: Arc<ProjectStateStore>,
+    /// Saves made by tergen, so the watcher doesn't report them back.
+    pub self_writes: Arc<SelfWrites>,
+    /// Discard undo stacks, per project (features.md §8.4).
+    pub discards: Arc<DiscardStore>,
 }

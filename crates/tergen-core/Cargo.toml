@@ -12,6 +12,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 log.workspace = true
 portable-pty = "0.9"
+ignore = "0.4"
+nucleo-matcher = "0.3"
+trash = "5"
+notify.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

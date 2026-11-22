@@ -140,12 +140,16 @@ export class Keymap {
     return [...scoped, ...global].map((b) => b.command);
   }
 
-  /** First chord bound to a command, for labels in Quick Open and tooltips. */
-  chordFor(command: string): string | undefined {
+  /**
+   * First chord bound to a command, for labels in Quick Open and tooltips.
+   * With `scope`, only bindings that work there (scoped to it, or global).
+   */
+  chordFor(command: string, scope?: Scope): string | undefined {
     let found: Binding | undefined;
     for (const list of this.byChord.values()) {
       for (const b of list) {
         if (b.command !== command) continue;
+        if (scope && b.when && b.when !== scope) continue;
         // Prefer global bindings, then user ones.
         if (!found || (found.when && !b.when) || (b.source === "user" && found.source !== "user")) {
           found = b;

@@ -42,7 +42,7 @@ Where design and spec disagree, the decisions below win.
 
 _Notes: busy-session detection (2c) is Unix-only (foreground process group); on Windows closing never prompts for plain shells. Cold start with terminal ≈ 447 ms (xterm loads as a separate chunk after first paint)._
 
-## Phase 2 — Project, explorer, Quick Open, editor
+## Phase 2 — Project, explorer, Quick Open, editor ✅ (2026-11-22)
 - Welcome screen + recents (1a); per-project state in app data.
 - Explorer: lazy load, CRUD, delete → OS trash, reveal, copy path, git decorations (stub until P4), `.gitignore` dim/hide.
 - Quick Open (`nucleo`): files, `>` commands, `:` line.
@@ -50,12 +50,16 @@ _Notes: busy-session detection (2c) is Unix-only (foreground process group); on 
 - Save preserves EOL/encoding/final newline; atomic temp+rename.
 - Large / binary / non-UTF-8 notices (5c).
 
-## Phase 3 — Live file sync
+_Notes: one project per window; opening a project starts a shell in its root; switching/closing asks about unsaved files and busy terminals (also on window close). `tergen <folder>` and dropping a folder on the welcome screen open it. Restored tabs load lazily; cursor/layout restore stays in Phase 9. Git decorations, the welcome "Agents found" list (Phase 5), clone/new project (V1.1) and "Convert to UTF-8" are not done. Until the Phase 3 watcher, the explorer re-lists visible folders on window focus and Quick Open's cache only follows tergen's own file operations. New settings: `editor.tabLimit` (12), `explorer.ignoredFiles` (`dim`/`hide`). CodeMirror and grammars load on demand, so the startup chunk stays ~105 KB._
+
+## Phase 3 — Live file sync ✅ (2026-11-22)
 - `notify` + debouncer, default excludes, self-save suppression.
 - Clean file → silent reload keeping cursor/scroll. Dirty → conflict bar + compare (4d). Deleted → deleted tab (5b).
 - Watcher keeps Quick Open cache current.
 
-## Phase 4 — Git review → **MVP**
+_Notes: batches settle after 100 ms of quiet, capped at 500 ms during continuous writes; each path is re-checked on disk, so renames arrive as removed + changed (a tab follows a rename only when tergen did it). Linux watches folder by folder (inotify has no recursive mode) and skips `watcher.exclude`; macOS/Windows use one recursive watch and filter. Self-saves are suppressed by content hash, so an agent write right after a save still shows. Reloads are minimal diffs (undoable), so cursors and scroll stay put. Compare is inline in the editor (`@codemirror/merge` unified view) with per-hunk Keep mine / Take disk, covering design 4d's "Merge per hunk"; agent attribution ("Claude · auth wrote it") waits for Phase 7. Deleted tabs stay open showing the last contents, with Restore (save) / Close; tergen's own Move to Trash still closes clean tabs. Lost events (OS overflow) re-read open tabs and visible folders and drop the Quick Open cache; `.gitignore` edits drop it too. If the watcher can't start, a toast says so and window focus re-reads instead. `.git` is never watched (Phase 4 will add what it needs). Changing `watcher.exclude` applies to new events right away, but on Linux already-watched folders stay watched until the project is reopened._
+
+## Phase 4 — Git review → **MVP** ✅ (2026-11-22)
 - Git wrapper off UI thread; changes list (staged / unstaged / untracked, renames).
 - Diff viewer: unified/split, syntax + word-level (4a), binary/large collapse (4b).
 - Hunk stage/unstage/discard via `git apply [--cached]`; keys `j k s x S X u Enter`.
@@ -63,6 +67,8 @@ _Notes: busy-session detection (2c) is Unix-only (foreground process group); on 
 - Not-a-repo / Initialize (3c), git missing (6a).
 
 **MVP exit criteria:** spec §17 items 1, 3, 4, 6, 8 work on all three OSes.
+
+_Notes: git always runs from the work-tree top with a fixed environment (`LC_ALL=C`, literal pathspecs, no prompts/pager, no optional locks so `status` never rewrites `.git/index`, `core.quotePath=false`, `--no-ext-diff --no-textconv`, forced `a/` `b/` prefixes). A project inside a larger repo works: status is limited to the project folder and paths are converted at the boundary. Hunk actions never take a patch from the UI — the diff is recomputed and the hunk found by fingerprint (stale → "diff changed" and refresh); patches are the raw bytes git printed, so CRLF, missing final newlines and non-UTF-8 text survive (covered by tests against real git). Hunk patches on renamed files are rewritten as edits of the new path, so staging one hunk never moves the file. In the staged view `x`/`X` discard from index **and** work tree (`git apply -R --index`); refused with a clear message if the file also has unstaged edits. Discards: the patch (or the untracked file's contents, ≤ 20 MB) is stored in app data **before** anything is removed; undo re-applies it; failures keep the entry and offer Copy patch / Restore as copy / Forget (6c). Larger untracked files go to the Trash without a copy. Refresh: file events (150 ms debounce), the watcher now flags `.git/index`, `HEAD`, `packed-refs` and `refs/` changes (Linux watches `.git` and `.git/refs/heads` directly), window focus, tergen's own saves, and every action. Diff tabs are one reusable preview tab (pinning keeps one), not restored with the project; `j`/`k` cross into the next/previous file; after an action empties a diff the next file opens. Changes list: arrows preview diffs, Enter moves into the diff, `s`/`x`/`u`/Space act on the selected file, Esc in a diff returns to the list. Explorer shows git status letters and dirty-folder dots; status bar shows branch ↑↓ or "git missing". New setting `git.path`. Init offers `.gitignore` entries from root folders matching `watcher.exclude`, an optional first commit, and a branch name (uses `git init` + `symbolic-ref`, so it works before git 2.28). "Ask agent" (`a`) waits for Phase 5. Linux: if a repo is initialized from a terminal after opening, `.git` is only watched after reopening (focus refresh covers it). Verified: core tests against real git; UI driven in headless Chrome with real backend output; the native app launches and opens the repo, but macOS blocked synthetic input/screenshots, so the end-to-end click-through in the app itself is still to do on all three OSes._
 
 ## Phase 5 — Agent loop basics
 - Profiles: auto-detect Claude Code, Codex, Gemini CLI, OpenCode (+ Aider from design) on PATH; custom profiles; failure screen with command + stderr (2e); missing-agent card (6a).

@@ -1,6 +1,9 @@
 mod commands;
 mod error;
+mod file_watch;
+mod git;
 mod logger;
+mod project;
 mod sessions;
 mod settings_watch;
 mod state;
@@ -10,8 +13,11 @@ use std::sync::atomic::AtomicU32;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::{Manager, RunEvent};
+use tergen_core::discards::DiscardStore;
 use tergen_core::process::ProcessRegistry;
 use tergen_core::process::DEFAULT_GRACE;
+use tergen_core::project_state::ProjectStateStore;
+use tergen_core::recent::RecentStore;
 use tergen_core::settings::SettingsStore;
 use tergen_core::shell_env;
 
@@ -23,15 +29,22 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             let config_dir = app.path().app_config_dir()?;
             let settings_path = config_dir.join("settings.json");
+            let data_dir = app.path().app_data_dir()?;
             app.manage(AppState {
                 started,
                 settings: Mutex::new(SettingsStore::new(settings_path.clone())),
                 processes: Arc::new(ProcessRegistry::new()),
                 sessions: Mutex::new(Default::default()),
                 next_session_id: AtomicU32::new(0),
+                project: Mutex::new(None),
+                recent: Arc::new(RecentStore::new(data_dir.join("recent.json"))),
+                project_state: Arc::new(ProjectStateStore::new(data_dir.join("projects"))),
+                self_writes: Arc::new(Default::default()),
+                discards: Arc::new(DiscardStore::new(data_dir.join("discards"))),
             });
             if let Err(e) = settings_watch::spawn(app.handle().clone(), settings_path) {
                 log::error!("settings watcher failed to start: {e}");
@@ -50,6 +63,38 @@ pub fn run() {
             sessions::session_ack,
             sessions::session_busy,
             sessions::session_close,
+            project::project_open,
+            project::project_close,
+            project::project_launch_path,
+            project::recent_list,
+            project::recent_remove,
+            project::project_state_get,
+            project::project_state_set,
+            project::fs_list_dir,
+            project::fs_create_file,
+            project::fs_create_dir,
+            project::fs_rename,
+            project::fs_trash,
+            project::fs_absolute,
+            project::fs_reveal,
+            project::fs_open_external,
+            project::fs_read_text,
+            project::fs_write_text,
+            project::quick_open_search,
+            git::git_status,
+            git::git_diff,
+            git::git_stage_hunk,
+            git::git_unstage_hunk,
+            git::git_stage_file,
+            git::git_unstage_file,
+            git::git_discard_hunk,
+            git::git_discard_file,
+            git::git_undo_discard,
+            git::git_discard_drop,
+            git::git_discard_text,
+            git::git_discard_restore_copy,
+            git::git_init,
+            git::git_install_help,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build tergen");

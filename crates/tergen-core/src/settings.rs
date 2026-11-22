@@ -6,6 +6,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+/// How the explorer shows files matched by `.gitignore`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum IgnoredFiles {
+    Dim,
+    Hide,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SendSelectionAs {
@@ -51,6 +59,12 @@ pub struct Settings {
     pub editor_insert_spaces: bool,
     #[serde(rename = "editor.lineNumbers")]
     pub editor_line_numbers: bool,
+    /// Max open editor tabs; the oldest clean, unpinned tab closes first. 0 = no limit.
+    #[serde(rename = "editor.tabLimit")]
+    pub editor_tab_limit: u32,
+
+    #[serde(rename = "explorer.ignoredFiles")]
+    pub explorer_ignored_files: IgnoredFiles,
 
     #[serde(rename = "terminal.fontFamily")]
     pub terminal_font_family: String,
@@ -83,6 +97,10 @@ pub struct Settings {
 
     #[serde(rename = "watcher.exclude")]
     pub watcher_exclude: Vec<String>,
+
+    /// `null` = `git` on the login PATH.
+    #[serde(rename = "git.path")]
+    pub git_path: Option<String>,
 }
 
 impl Default for Settings {
@@ -98,6 +116,8 @@ impl Default for Settings {
             editor_tab_size: 2,
             editor_insert_spaces: true,
             editor_line_numbers: true,
+            editor_tab_limit: 12,
+            explorer_ignored_files: IgnoredFiles::Dim,
             terminal_font_family: "Geist Mono".into(),
             terminal_font_size: 13.0,
             terminal_line_height: 1.35,
@@ -122,6 +142,7 @@ impl Default for Settings {
             ]
             .map(String::from)
             .to_vec(),
+            git_path: None,
         }
     }
 }
@@ -145,6 +166,12 @@ pub const DEFAULT_SETTINGS_FILE: &str = r#"// tergen settings. Changes apply as 
   "editor.tabSize": 2,
   "editor.insertSpaces": true,
   "editor.lineNumbers": true,
+  // Max open editor tabs. The oldest tab without unsaved edits closes first;
+  // pinned tabs never close. 0 = no limit.
+  "editor.tabLimit": 12,
+
+  // Files matched by .gitignore in the explorer: "dim" or "hide".
+  "explorer.ignoredFiles": "dim",
 
   "terminal.fontFamily": "Geist Mono",
   "terminal.fontSize": 13,
@@ -170,7 +197,10 @@ pub const DEFAULT_SETTINGS_FILE: &str = r#"// tergen settings. Changes apply as 
   "profiles": [],
 
   // Folders the file watcher ignores.
-  "watcher.exclude": [".git", "node_modules", "target", "build", "dist", ".next", ".venv", "__pycache__"]
+  "watcher.exclude": [".git", "node_modules", "target", "build", "dist", ".next", ".venv", "__pycache__"],
+
+  // git executable for the Changes panel. null = "git" on your PATH.
+  "git.path": null
 }
 "#;
 
@@ -234,6 +264,7 @@ fn validate(s: &mut Settings, w: &mut Vec<String>) {
     clamp(&mut s.editor_line_height, 1.0, 3.0, "editor.lineHeight", w);
     clamp(&mut s.terminal_line_height, 1.0, 3.0, "terminal.lineHeight", w);
     clamp(&mut s.editor_tab_size, 1, 16, "editor.tabSize", w);
+    clamp(&mut s.editor_tab_limit, 0, 100, "editor.tabLimit", w);
     clamp(&mut s.terminal_scrollback, 0, 1_000_000, "terminal.scrollback", w);
     clamp(&mut s.layout_terminal_ratio, 0.15, 0.85, "layout.terminalRatio", w);
     for p in &s.profiles {
@@ -336,6 +367,10 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     {
         let mut f = std::fs::File::create(&tmp)?;
         f.write_all(bytes)?;
+        // Keep the original's permissions (e.g. executable scripts).
+        if let Ok(meta) = std::fs::metadata(path) {
+            f.set_permissions(meta.permissions())?;
+        }
         f.sync_all()?;
     }
     std::fs::rename(&tmp, path).inspect_err(|_| {

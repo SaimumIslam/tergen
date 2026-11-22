@@ -271,7 +271,7 @@ No language servers, autocomplete, or diagnostics in V1.
 - `Cmd/Ctrl+,` opens it in the editor; invalid JSON shows the error and keeps the last valid config.
 - A settings screen comes in V1.1.
 
-Covers: default shell, profiles, default profile, editor and terminal fonts, line height, tab size / spaces, scrollback, terminal/editor split ratio, theme (and OS-follow pair), watcher excludes, show/hide sidebar, status bar, and line numbers, send-selection mode (reference vs. contents), notifications on/off.
+Covers: default shell, profiles, default profile, editor and terminal fonts, line height, tab size / spaces, scrollback, terminal/editor split ratio, theme (and OS-follow pair), watcher excludes, editor tab limit, ignored files in the explorer (dim/hide), show/hide sidebar, status bar, and line numbers, send-selection mode (reference vs. contents), notifications on/off, git executable path.
 
 ```json
 {

@@ -1,4 +1,5 @@
 import type { Command } from "../commands/registry";
+import { project } from "../project/store";
 import {
   activeSession,
   closeSession,
@@ -15,7 +16,13 @@ import {
 const hasActive = () => !!activeSession();
 
 export const terminalCommands: Command[] = [
-  { id: "session.new", category: "Terminal", title: "New Session", run: () => void newSession() },
+  {
+    id: "session.new",
+    category: "Terminal",
+    title: "New Session",
+    // Sessions start in the project folder.
+    run: () => void newSession({ cwd: project()?.root }),
+  },
   {
     id: "session.next",
     category: "Terminal",

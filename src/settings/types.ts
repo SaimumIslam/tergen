@@ -18,6 +18,8 @@ export interface Settings {
   "editor.tabSize": number;
   "editor.insertSpaces": boolean;
   "editor.lineNumbers": boolean;
+  "editor.tabLimit": number;
+  "explorer.ignoredFiles": "dim" | "hide";
   "terminal.fontFamily": string;
   "terminal.fontSize": number;
   "terminal.lineHeight": number;
@@ -31,6 +33,7 @@ export interface Settings {
   "agent.notifications": boolean;
   profiles: Profile[];
   "watcher.exclude": string[];
+  "git.path": string | null;
 }
 
 export interface SettingsError {
@@ -58,6 +61,8 @@ export const DEFAULT_SETTINGS: Settings = {
   "editor.tabSize": 2,
   "editor.insertSpaces": true,
   "editor.lineNumbers": true,
+  "editor.tabLimit": 12,
+  "explorer.ignoredFiles": "dim",
   "terminal.fontFamily": "Geist Mono",
   "terminal.fontSize": 13,
   "terminal.lineHeight": 1.35,
@@ -80,4 +85,5 @@ export const DEFAULT_SETTINGS: Settings = {
     ".venv",
     "__pycache__",
   ],
+  "git.path": null,
 };

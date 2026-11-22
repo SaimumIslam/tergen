@@ -10,6 +10,8 @@ type Row = [command: string, mac: string, other: string, when?: KeybindingEntry[
 const ROWS: Row[] = [
   // Global
   ["quickOpen.show", "cmd+p", "ctrl+shift+p"],
+  ["quickOpen.commands", "cmd+shift+p", "ctrl+shift+alt+p"],
+  ["project.open", "cmd+o", "ctrl+shift+o"],
   ["layout.toggleTerminal", "cmd+j", "ctrl+shift+j"],
   ["session.new", "cmd+t", "ctrl+shift+t"],
   ["session.newWithProfile", "cmd+shift+t", "ctrl+shift+alt+t"],
@@ -27,6 +29,10 @@ const ROWS: Row[] = [
   ["terminal.paste", "", "ctrl+shift+v", "terminal"],
   // Editor
   ["editor.save", "cmd+s", "ctrl+s", "editor"],
+  ["editor.saveAll", "cmd+alt+s", "ctrl+alt+s", "editor"],
+  ["editor.closeTab", "cmd+w", "ctrl+w", "editor"],
+  ["editor.nextTab", "ctrl+tab", "ctrl+tab", "editor"],
+  ["editor.previousTab", "ctrl+shift+tab", "ctrl+shift+tab", "editor"],
   ["editor.find", "cmd+f", "ctrl+f", "editor"],
   ["editor.replace", "cmd+alt+f", "ctrl+h", "editor"],
   ["editor.goToLine", "cmd+l", "ctrl+g", "editor"],
@@ -36,8 +42,12 @@ const ROWS: Row[] = [
   ["agent.sendPath", "cmd+shift+enter", "ctrl+shift+enter", "explorer"],
   ["explorer.rename", "enter", "f2", "explorer"],
   ["explorer.delete", "cmd+backspace", "delete", "explorer"],
-  // Changes panel
+  // Changes panel (a list, not a text field, so single keys are safe)
   ["git.commitStaged", "cmd+enter", "ctrl+enter", "changes"],
+  ["changes.openSelected", "enter", "enter", "changes"],
+  ["git.stageFile", "s", "s", "changes"],
+  ["git.discardFile", "x", "x", "changes"],
+  ["git.undoDiscard", "u", "u", "changes"],
   // Diff view (read-only, so single keys are safe)
   ["diff.nextHunk", "j", "j", "diff"],
   ["diff.previousHunk", "k", "k", "diff"],
@@ -49,6 +59,10 @@ const ROWS: Row[] = [
   ["agent.sendHunk", "a", "a", "diff"],
   ["agent.sendHunkWithNote", "shift+a", "shift+a", "diff"],
   ["diff.openFileAtHunk", "enter", "enter", "diff"],
+  ["git.focusChanges", "escape", "escape", "diff"],
+  ["editor.closeTab", "cmd+w", "ctrl+w", "diff"],
+  ["editor.nextTab", "ctrl+tab", "ctrl+tab", "diff"],
+  ["editor.previousTab", "ctrl+shift+tab", "ctrl+shift+tab", "diff"],
 ];
 
 export function defaultKeybindings(platform: Platform): KeybindingEntry[] {

@@ -1,15 +1,23 @@
-/** Built-in commands available in Phase 0. */
+/** Built-in commands. */
 import { createSignal } from "solid-js";
 import { defaultKeybindings } from "../commands/defaults";
 import { Keymap } from "../commands/keybindings";
 import { CommandRegistry } from "../commands/registry";
+import { editorCommands } from "../editor/commands";
+import { openFile } from "../editor/tabs";
+import { explorerCommands } from "../explorer/commands";
+import { reviewCommands } from "../git/review";
 import { errorMessage, ipc } from "../ipc";
+import { projectCommands } from "../project/commands";
+import { project } from "../project/store";
 import { focusActiveTerminal, terminalCommands } from "../terminal/commands";
 import {
+  afterPaint,
   focusArea,
   paletteOpen,
   platform,
   setPaletteOpen,
+  setPaletteQuery,
   setSidebarTab,
   setSidebarVisible,
   setTerminalVisible,
@@ -31,7 +39,20 @@ export function registerBuiltinCommands(): void {
       id: "quickOpen.show",
       title: "Search Files and Commands",
       hidden: true,
-      run: () => void setPaletteOpen(!paletteOpen()),
+      run: () => {
+        if (paletteOpen()) return void setPaletteOpen(false);
+        setPaletteQuery(project() ? "" : ">");
+        setPaletteOpen(true);
+      },
+    },
+    {
+      id: "quickOpen.commands",
+      title: "Show All Commands",
+      hidden: true,
+      run: () => {
+        setPaletteQuery(">");
+        setPaletteOpen(true);
+      },
     },
     {
       id: "layout.toggleTerminal",
@@ -67,6 +88,7 @@ export function registerBuiltinCommands(): void {
       run: () => {
         setSidebarVisible(true);
         setSidebarTab("changes");
+        afterPaint(() => focusArea("changes"));
       },
     },
     {
@@ -74,6 +96,8 @@ export function registerBuiltinCommands(): void {
       category: "Preferences",
       title: "Open Settings (JSON)",
       run: async () => {
+        // In the built-in editor when a project is open; else the system editor.
+        if (project()) return openFile("settings.json", { source: "config" });
         try {
           await ipc.settingsOpen();
         } catch (e) {
@@ -82,5 +106,13 @@ export function registerBuiltinCommands(): void {
       },
     },
   ];
-  for (const c of [...cmds, ...terminalCommands]) registry.register(c);
+  for (const c of [
+    ...cmds,
+    ...terminalCommands,
+    ...editorCommands,
+    ...explorerCommands,
+    ...projectCommands,
+    ...reviewCommands,
+  ])
+    registry.register(c);
 }

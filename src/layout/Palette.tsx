@@ -1,31 +1,126 @@
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onMount, Show } from "solid-js";
 import { keymap, registry } from "../app/commands";
 import { fuzzyScore } from "../app/fuzzy";
-import { platform, setPaletteOpen } from "../app/state";
+import { paletteQuery, platform, setPaletteOpen } from "../app/state";
 import { formatChord } from "../commands/keys";
-import { label } from "../commands/registry";
+import { type Command, label } from "../commands/registry";
+import { activeTab, goToLine, lineCount, openFile, tabs } from "../editor/tabs";
+import { errorMessage, type FileMatch, ipc } from "../ipc";
+import { project } from "../project/store";
+import { parseFileQuery, parseLineQuery } from "./paletteQuery";
+
+const MAX_FILES = 60;
+
+type Item =
+  | { type: "command"; command: Command }
+  | { type: "file"; match: FileMatch; recent: boolean };
+
+/** Path split into name + folder, with matched characters marked. */
+function Highlighted(props: { path: string; indices: number[] }) {
+  const chars = () => Array.from(props.path);
+  const slash = () => chars().lastIndexOf("/");
+  const marks = () => new Set(props.indices);
+  const span = (from: number, to: number) =>
+    chars()
+      .slice(from, to)
+      .map((c, i) => (marks().has(from + i) ? <mark>{c}</mark> : c));
+  return (
+    <span class="palette-file">
+      <span class="palette-file-name">{span(slash() + 1, chars().length)}</span>
+      <Show when={slash() > 0}>
+        <span class="palette-file-dir">{span(0, slash())}</span>
+      </Show>
+    </span>
+  );
+}
+
+function CommandRow(props: { command: Command }) {
+  const chord = () => keymap().chordFor(props.command.id);
+  return (
+    <>
+      <span>
+        <Show when={props.command.category}>
+          <span class="muted">{props.command.category}: </span>
+        </Show>
+        {props.command.title}
+      </span>
+      <Show when={chord()}>{(k) => <kbd>{formatChord(k(), platform)}</kbd>}</Show>
+    </>
+  );
+}
 
 /**
- * Quick Open. Phase 0 supports the `>` command mode only; file search (no
- * prefix) and `:` go-to-line arrive with projects and the editor (Phase 2).
+ * Quick Open (features.md §5.3): files by default, `>` commands, `:` go to
+ * line. `name:42` opens a file at a line.
  */
 export function Palette() {
-  const [query, setQuery] = createSignal(">");
+  const [query, setQuery] = createSignal(paletteQuery());
   const [selected, setSelected] = createSignal(0);
+  const [files, setFiles] = createSignal<FileMatch[]>([]);
+  const [fileInfo, setFileInfo] = createSignal<{ total: number; truncated: boolean } | null>(null);
+  const [error, setError] = createSignal<string | null>(null);
   let input!: HTMLInputElement;
+  let list: HTMLDivElement | undefined;
   // Restore focus to wherever it was when the palette closes.
   const previous = document.activeElement as HTMLElement | null;
 
-  const isCommandMode = () => query().startsWith(">");
-  const results = createMemo(() => {
-    if (!isCommandMode()) return [];
-    const q = query().slice(1).trim();
-    return registry
-      .list()
-      .map((c) => ({ c, score: fuzzyScore(q, label(c)) }))
-      .filter((r): r is { c: (typeof r)["c"]; score: number } => r.score !== null)
-      .sort((a, b) => b.score - a.score)
-      .map((r) => r.c);
+  const mode = () => {
+    const q = query();
+    if (q.startsWith(">")) return "commands" as const;
+    if (q.startsWith(":")) return "line" as const;
+    return "files" as const;
+  };
+
+  // File search runs in Rust; drop responses that arrive out of order.
+  let seq = 0;
+  createEffect(
+    on(query, (q) => {
+      if (mode() !== "files" || !project()) return;
+      const id = ++seq;
+      ipc
+        .quickOpenSearch(parseFileQuery(q).file, MAX_FILES)
+        .then((r) => {
+          if (id !== seq) return;
+          setFiles(r.matches);
+          setFileInfo({ total: r.total, truncated: r.truncated });
+          setError(null);
+        })
+        .catch((e) => id === seq && setError(errorMessage(e)));
+    }),
+  );
+
+  const items = createMemo<Item[]>(() => {
+    if (mode() === "commands") {
+      const q = query().slice(1).trim();
+      return registry
+        .list()
+        .map((c) => ({ c, score: fuzzyScore(q, label(c)) }))
+        .filter((r): r is { c: Command; score: number } => r.score !== null)
+        .sort((a, b) => b.score - a.score)
+        .map((r) => ({ type: "command", command: r.c }));
+    }
+    if (mode() !== "files" || !project()) return [];
+    const matches = files();
+    if (parseFileQuery(query()).file.trim()) {
+      return matches.map((m) => ({ type: "file", match: m, recent: false }));
+    }
+    // Empty query: recently used tabs first, then the rest.
+    const current = activeTab();
+    const recent = [...tabs()]
+      .filter((t) => t.source === "project" && t.id !== current?.id)
+      .sort((a, b) => b.lastActive - a.lastActive)
+      .map((t) => t.path);
+    const seen = new Set(recent);
+    return [
+      ...recent.map((path) => ({
+        type: "file" as const,
+        match: { path, score: 0, indices: [] },
+        recent: true,
+      })),
+      ...matches
+        .filter((m) => !seen.has(m.path))
+        .map((m) => ({ type: "file" as const, match: m, recent: false })),
+    ];
   });
 
   const close = () => {
@@ -33,27 +128,63 @@ export function Palette() {
     previous?.focus?.();
   };
 
-  const run = (id: string) => {
-    close();
-    registry.execute(id);
+  const choose = (item: Item | undefined) => {
+    if (mode() === "line") {
+      const target = parseLineQuery(query());
+      if (!target) return;
+      setPaletteOpen(false);
+      goToLine(target.line, target.col);
+      return;
+    }
+    if (!item) return;
+    setPaletteOpen(false);
+    if (item.type === "command") {
+      previous?.focus?.();
+      registry.execute(item.command.id);
+    } else {
+      const { line, col } = parseFileQuery(query());
+      void openFile(item.match.path, { line, col });
+    }
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    const n = results().length;
+    const n = items().length;
+    const move = (d: number) => {
+      setSelected((s) => (n ? (s + d + n) % n : 0));
+      list?.querySelector(`#palette-opt-${selected()}`)?.scrollIntoView({ block: "nearest" });
+    };
     if (e.key === "Escape") close();
-    else if (e.key === "ArrowDown") setSelected((s) => (n ? (s + 1) % n : 0));
-    else if (e.key === "ArrowUp") setSelected((s) => (n ? (s - 1 + n) % n : 0));
-    else if (e.key === "Enter") {
-      const c = results()[selected()];
-      if (c) run(c.id);
-    } else return;
+    else if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) move(1);
+    else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) move(-1);
+    else if (e.key === "Enter") choose(items()[selected()]);
+    else return;
     e.preventDefault();
   };
 
   onMount(() => {
     input.focus();
-    input.setSelectionRange(1, 1);
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
   });
+
+  const lineHint = () => {
+    const lines = lineCount();
+    if (activeTab()?.kind !== "text" || !lines) return "Open a file to go to a line.";
+    const target = parseLineQuery(query());
+    if (!target) return `Type a line number between 1 and ${lines}. Use line:column for a column.`;
+    const col = target.col ? `, column ${target.col}` : "";
+    return `Go to line ${Math.min(target.line, lines)}${col}. Press Enter.`;
+  };
+
+  const placeholder = () =>
+    project()
+      ? "Search files · > commands · : go to line"
+      : "Type a command · open a folder to search files";
+
+  const emptyText = () => {
+    if (mode() === "commands") return "No matching commands";
+    return fileInfo() ? "No matching files" : "Listing files…";
+  };
 
   return (
     <div class="overlay" onPointerDown={(e) => e.target === e.currentTarget && close()}>
@@ -62,6 +193,7 @@ export function Palette() {
           ref={input}
           class="palette-input"
           value={query()}
+          placeholder={placeholder()}
           onInput={(e) => {
             setQuery(e.currentTarget.value);
             setSelected(0);
@@ -72,47 +204,57 @@ export function Palette() {
           autocomplete="off"
           aria-label="Search"
           role="combobox"
-          aria-expanded={isCommandMode()}
+          aria-expanded={items().length > 0}
           aria-controls="palette-list"
-          aria-activedescendant={results().length ? `palette-opt-${selected()}` : undefined}
+          aria-activedescendant={items().length ? `palette-opt-${selected()}` : undefined}
         />
-        <Show
-          when={isCommandMode()}
-          fallback={
-            <div class="palette-empty">
-              Open a folder to search files. Type <kbd>&gt;</kbd> for commands.
-            </div>
-          }
-        >
-          <div id="palette-list" class="palette-list" role="listbox">
-            <For each={results()} fallback={<div class="palette-empty">No matching commands</div>}>
-              {(c, i) => {
-                const chord = keymap().chordFor(c.id);
-                return (
-                  <div
-                    id={`palette-opt-${i()}`}
-                    role="option"
-                    tabIndex={-1}
-                    aria-selected={i() === selected()}
-                    classList={{ "palette-item": true, selected: i() === selected() }}
-                    onPointerMove={() => setSelected(i())}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      run(c.id);
-                    }}
-                  >
-                    <span>
-                      <Show when={c.category}>
-                        <span class="muted">{c.category}: </span>
+        <Show when={mode() === "line"}>
+          <div class="palette-empty">{lineHint()}</div>
+        </Show>
+        <Show when={mode() === "files" && !project()}>
+          <div class="palette-empty">
+            Open a folder to search files. Type <kbd>&gt;</kbd> for commands.
+          </div>
+        </Show>
+        <Show when={mode() === "files" && project() && error()}>
+          <div class="palette-empty">Couldn't list files: {error()}</div>
+        </Show>
+        <Show when={mode() === "commands" || (mode() === "files" && project() && !error())}>
+          <div ref={list} id="palette-list" class="palette-list" role="listbox">
+            <For each={items()} fallback={<div class="palette-empty">{emptyText()}</div>}>
+              {(item, i) => (
+                <div
+                  id={`palette-opt-${i()}`}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={i() === selected()}
+                  classList={{ "palette-item": true, selected: i() === selected() }}
+                  onPointerMove={() => setSelected(i())}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    choose(item);
+                  }}
+                >
+                  {item.type === "command" ? (
+                    <CommandRow command={item.command} />
+                  ) : (
+                    <>
+                      <Highlighted path={item.match.path} indices={item.match.indices} />
+                      <Show when={item.recent}>
+                        <span class="palette-tag">recent</span>
                       </Show>
-                      {c.title}
-                    </span>
-                    <Show when={chord}>{(k) => <kbd>{formatChord(k(), platform)}</kbd>}</Show>
-                  </div>
-                );
-              }}
+                    </>
+                  )}
+                </div>
+              )}
             </For>
           </div>
+          <Show when={mode() === "files" && fileInfo()?.truncated}>
+            <div class="palette-foot">
+              Only the first {fileInfo()?.total.toLocaleString()} files are searchable in this
+              folder.
+            </div>
+          </Show>
         </Show>
       </div>
     </div>

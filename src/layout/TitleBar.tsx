@@ -1,13 +1,57 @@
+import { Show } from "solid-js";
 import { keymap, registry } from "../app/commands";
 import { platform, sidebarVisible, terminalVisible } from "../app/state";
 import { formatChord } from "../commands/keys";
+import {
+  closeProject,
+  loadRecents,
+  openProject,
+  pickAndOpen,
+  project,
+  recents,
+} from "../project/store";
+import { type MenuItem, showMenuAt } from "./Menu";
+
+async function projectMenu(el: HTMLElement) {
+  await loadRecents();
+  const current = project()?.root;
+  const others = recents()
+    .filter((r) => r.exists && r.path !== current)
+    .slice(0, 8);
+  const items: MenuItem[] = [
+    {
+      label: "Open Folder…",
+      run: () => void pickAndOpen(),
+      chord: keymap().chordFor("project.open"),
+    },
+  ];
+  if (others.length) {
+    items.push({ separator: true });
+    for (const r of others)
+      items.push({ label: r.name, hint: r.path, run: () => void openProject(r.path) });
+  }
+  if (current) {
+    items.push({ separator: true }, { label: "Close Folder", run: () => void closeProject() });
+  }
+  showMenuAt(el, items);
+}
 
 export function TitleBar() {
   const searchKey = () => formatChord(keymap().chordFor("quickOpen.show") ?? "", platform);
   return (
     <header class="titlebar" classList={{ mac: platform === "mac" }} data-tauri-drag-region>
       <div class="titlebar-left" data-tauri-drag-region>
-        <span class="project-name">No project</span>
+        <button
+          type="button"
+          class="project-switcher"
+          title={project()?.root ?? "Open a folder"}
+          onClick={(e) => void projectMenu(e.currentTarget)}
+        >
+          <span class="project-name">{project()?.name ?? "No project"}</span>
+          <span class="caret" aria-hidden="true">
+            ▾
+          </span>
+        </button>
       </div>
       <button
         type="button"
@@ -22,26 +66,28 @@ export function TitleBar() {
         <kbd>{searchKey()}</kbd>
       </button>
       <div class="titlebar-right" data-tauri-drag-region>
-        <button
-          type="button"
-          class="icon-button"
-          classList={{ active: sidebarVisible() }}
-          onClick={() => registry.execute("layout.toggleExplorer")}
-          title="Toggle sidebar"
-          aria-pressed={sidebarVisible()}
-        >
-          <span class="glyph-sidebar" />
-        </button>
-        <button
-          type="button"
-          class="icon-button"
-          classList={{ active: terminalVisible() }}
-          onClick={() => registry.execute("layout.toggleTerminal")}
-          title="Toggle terminal"
-          aria-pressed={terminalVisible()}
-        >
-          <span class="glyph-terminal" />
-        </button>
+        <Show when={project()}>
+          <button
+            type="button"
+            class="icon-button"
+            classList={{ active: sidebarVisible() }}
+            onClick={() => registry.execute("layout.toggleExplorer")}
+            title="Toggle sidebar"
+            aria-pressed={sidebarVisible()}
+          >
+            <span class="glyph-sidebar" />
+          </button>
+          <button
+            type="button"
+            class="icon-button"
+            classList={{ active: terminalVisible() }}
+            onClick={() => registry.execute("layout.toggleTerminal")}
+            title="Toggle terminal"
+            aria-pressed={terminalVisible()}
+          >
+            <span class="glyph-terminal" />
+          </button>
+        </Show>
       </div>
     </header>
   );

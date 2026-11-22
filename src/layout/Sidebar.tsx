@@ -1,5 +1,8 @@
-import { For, Match, Switch } from "solid-js";
+import { For, Match, Show, Switch } from "solid-js";
 import { type SidebarTab, setSidebarTab, sidebarTab } from "../app/state";
+import { Explorer } from "../explorer/Explorer";
+import { ChangesPanel, DiscardFooter } from "../git/ChangesPanel";
+import { changedFileCount } from "../git/store";
 
 const TABS: { id: SidebarTab; label: string }[] = [
   { id: "files", label: "Files" },
@@ -21,22 +24,19 @@ export function Sidebar() {
               onClick={() => setSidebarTab(t.id)}
             >
               {t.label}
+              <Show when={t.id === "changes" && changedFileCount() > 0}>
+                <span class="tab-count">{changedFileCount()}</span>
+              </Show>
             </button>
           )}
         </For>
       </div>
       <Switch>
         <Match when={sidebarTab() === "files"}>
-          <section class="sidebar-body empty" data-scope="explorer" tabIndex={-1}>
-            <p>No folder open.</p>
-            <p class="hint">Open a folder to browse its files.</p>
-          </section>
+          <Explorer />
         </Match>
         <Match when={sidebarTab() === "changes"}>
-          <section class="sidebar-body empty" data-scope="changes" tabIndex={-1}>
-            <p>No changes.</p>
-            <p class="hint">Edits made by you or an agent show up here.</p>
-          </section>
+          <ChangesPanel />
         </Match>
         <Match when={sidebarTab() === "history"}>
           <section class="sidebar-body empty" tabIndex={-1}>
@@ -45,7 +45,9 @@ export function Sidebar() {
           </section>
         </Match>
       </Switch>
-      <footer class="sidebar-footer">Discards are reversible</footer>
+      <footer class="sidebar-footer">
+        <DiscardFooter />
+      </footer>
     </aside>
   );
 }

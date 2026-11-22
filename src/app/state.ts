@@ -12,11 +12,19 @@ export const [sidebarTab, setSidebarTab] = createSignal<SidebarTab>("files");
 /** Share of the main area used by the terminal pane. */
 export const [terminalRatio, setTerminalRatio] = createSignal(0.5);
 export const [paletteOpen, setPaletteOpen] = createSignal(false);
+/** Text the palette starts with: "" files, ">" commands, ":" go to line. */
+export const [paletteQuery, setPaletteQuery] = createSignal("");
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
 
 export interface Toast {
   id: number;
   text: string;
   tone: "info" | "warn" | "error";
+  action?: ToastAction;
 }
 
 const [toasts, setToasts] = createSignal<Toast[]>([]);
@@ -25,10 +33,19 @@ export { toasts };
 
 let nextToast = 1;
 
-export function showToast(text: string, tone: Toast["tone"] = "info", ms = 3200): void {
+export function dismissToast(id: number): void {
+  setToasts((t) => t.filter((x) => x.id !== id));
+}
+
+export function showToast(
+  text: string,
+  tone: Toast["tone"] = "info",
+  ms = 3200,
+  action?: ToastAction,
+): void {
   const id = nextToast++;
-  setToasts((t) => [...t, { id, text, tone }]);
-  setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), ms);
+  setToasts((t) => [...t, { id, text, tone, action }]);
+  setTimeout(() => dismissToast(id), action ? Math.max(ms, 6000) : ms);
 }
 
 /** Move keyboard focus into an area (`data-scope` element). */

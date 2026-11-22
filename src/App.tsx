@@ -9,21 +9,63 @@ import {
   terminalVisible,
 } from "./app/state";
 import { installKeyDispatcher } from "./commands/dispatcher";
-import { ipc } from "./ipc";
+import { EditorPane } from "./editor/EditorPane";
+import { inTauri, ipc } from "./ipc";
+import { AskDialog } from "./layout/Confirm";
+import { MenuHost } from "./layout/Menu";
 import { Palette } from "./layout/Palette";
-import { EditorPane } from "./layout/Panes";
 import { Sidebar } from "./layout/Sidebar";
 import { Splitter } from "./layout/Splitter";
 import { StatusBar } from "./layout/StatusBar";
 import { TitleBar } from "./layout/TitleBar";
 import { Toasts } from "./layout/Toasts";
+import { installCloseGuard, openLaunchProject, openProject, project } from "./project/store";
+import { Welcome } from "./project/Welcome";
 import { settings } from "./settings/store";
 import { ConfirmClose } from "./terminal/ConfirmClose";
-import { newSession, sessions } from "./terminal/sessions";
 import { TerminalPane } from "./terminal/TerminalPane";
 import { applyTheme, resolveTheme } from "./theme";
 
 registerBuiltinCommands();
+
+/** Dropping a folder on the welcome screen opens it (design 1a). */
+async function installFolderDrop(): Promise<() => void> {
+  if (!inTauri) return () => {};
+  const { getCurrentWebview } = await import("@tauri-apps/api/webview");
+  return getCurrentWebview().onDragDropEvent((e) => {
+    if (e.payload.type !== "drop" || project()) return;
+    const [path] = e.payload.paths;
+    if (path) void openProject(path);
+  });
+}
+
+function Workspace() {
+  return (
+    <div class="workspace">
+      <Show when={sidebarVisible()}>
+        <Sidebar />
+      </Show>
+      <main class="main">
+        {/* Hidden, never unmounted: sessions keep running and keep scrollback. */}
+        <div
+          class="main-slot"
+          style={{
+            "flex-basis": `${terminalRatio() * 100}%`,
+            display: terminalVisible() ? "flex" : "none",
+          }}
+        >
+          <TerminalPane />
+        </div>
+        <Show when={terminalVisible()}>
+          <Splitter ratio={terminalRatio()} onChange={setTerminalRatio} />
+        </Show>
+        <div class="main-slot grow">
+          <EditorPane />
+        </div>
+      </main>
+    </div>
+  );
+}
 
 export function App() {
   const [info] = createResource(ipc.appInfo);
@@ -31,8 +73,13 @@ export function App() {
   onMount(() => {
     const dispose = installKeyDispatcher(keymap, registry);
     onCleanup(dispose);
-    // Phase 2 ties this to opening a project (default profile on project start).
-    if (sessions().length === 0) newSession();
+    const disposers: (() => void)[] = [];
+    void installFolderDrop().then((fn) => disposers.push(fn));
+    void installCloseGuard().then((fn) => disposers.push(fn));
+    onCleanup(() => {
+      for (const fn of disposers) fn();
+    });
+    void openLaunchProject();
   });
 
   // Settings → theme, fonts, layout defaults. Re-runs on every live reload.
@@ -43,6 +90,7 @@ export function App() {
     root.setProperty("--font-editor", `"${s["editor.fontFamily"]}", "Geist Mono", monospace`);
     root.setProperty("--font-terminal", `"${s["terminal.fontFamily"]}", "Geist Mono", monospace`);
     root.setProperty("--editor-font-size", `${s["editor.fontSize"]}px`);
+    root.setProperty("--editor-line-height", String(s["editor.lineHeight"]));
     root.setProperty("--terminal-font-size", `${s["terminal.fontSize"]}px`);
   });
   createEffect(() => setSidebarVisible(settings()["layout.sidebar"]));
@@ -51,29 +99,9 @@ export function App() {
   return (
     <div class="app">
       <TitleBar />
-      <div class="workspace">
-        <Show when={sidebarVisible()}>
-          <Sidebar />
-        </Show>
-        <main class="main">
-          {/* Hidden, never unmounted: sessions keep running and keep scrollback. */}
-          <div
-            class="main-slot"
-            style={{
-              "flex-basis": `${terminalRatio() * 100}%`,
-              display: terminalVisible() ? "flex" : "none",
-            }}
-          >
-            <TerminalPane />
-          </div>
-          <Show when={terminalVisible()}>
-            <Splitter ratio={terminalRatio()} onChange={setTerminalRatio} />
-          </Show>
-          <div class="main-slot grow">
-            <EditorPane />
-          </div>
-        </main>
-      </div>
+      <Show when={project()} fallback={<Welcome />}>
+        <Workspace />
+      </Show>
       <Show when={settings()["layout.statusBar"]}>
         <StatusBar version={info()?.version ?? ""} />
       </Show>
@@ -81,6 +109,8 @@ export function App() {
         <Palette />
       </Show>
       <ConfirmClose />
+      <AskDialog />
+      <MenuHost />
       <Toasts />
     </div>
   );

@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { keymap } from "../app/commands";
+import { keymap, registry } from "../app/commands";
 import { afterPaint, platform } from "../app/state";
 import { formatChord } from "../commands/keys";
 import { describeExit, formatClock, formatDuration } from "./format";
@@ -8,7 +8,6 @@ import {
   activeId,
   attach,
   closeSession,
-  newSession,
   rename,
   renamingId,
   restartSession,
@@ -193,7 +192,7 @@ export function TerminalPane() {
           class="icon-button new-session"
           title={`New session (${key("session.new")})`}
           aria-label="New session"
-          onClick={() => newSession()}
+          onClick={() => registry.execute("session.new")}
         >
           +
         </button>

@@ -6,7 +6,17 @@
 import type { Snapshot } from "../settings/types";
 
 export interface IpcError {
-  code: "io" | "internal" | "spawn" | "not_found";
+  code:
+    | "io"
+    | "internal"
+    | "spawn"
+    | "not_found"
+    | "exists"
+    | "invalid"
+    | "git_missing"
+    | "not_repo"
+    | "git"
+    | "stale";
   message: string;
 }
 
@@ -26,6 +36,148 @@ export interface SessionExit {
   id: number;
   code: number | null;
   signal: string | null;
+}
+
+export interface ProjectInfo {
+  root: string;
+  name: string;
+  /** Live file sync is running (false if the OS watcher couldn't start). */
+  watching: boolean;
+}
+
+/** One debounced file watcher update (features.md §6). Paths are project-relative. */
+export interface FsBatch {
+  root: string;
+  changed: { path: string; kind: "file" | "dir" }[];
+  removed: string[];
+  /** Events were lost: re-read everything. */
+  rescan: boolean;
+  /** The repository's index / HEAD / refs changed. */
+  git: boolean;
+}
+
+// ---------- git (features.md §8) ----------
+
+export type ChangeStatus = "M" | "A" | "D" | "R" | "C" | "T" | "U" | "?";
+
+export interface GitChange {
+  /** Project-relative. */
+  path: string;
+  origPath: string | null;
+  status: ChangeStatus;
+  added: number | null;
+  removed: number | null;
+  binary: boolean;
+}
+
+export interface GitBranch {
+  head: string | null;
+  oid: string | null;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+}
+
+export interface GitStatus {
+  branch: GitBranch;
+  staged: GitChange[];
+  unstaged: GitChange[];
+  untracked: GitChange[];
+}
+
+export interface Discard {
+  id: string;
+  at: number;
+  path: string;
+  kind: "patch" | "untracked" | "trashOnly";
+  index: boolean;
+  what: string;
+}
+
+export type GitState =
+  | { state: "missing"; configured: string | null }
+  | { state: "notRepo" }
+  | { state: "error"; message: string }
+  | { state: "repo"; status: GitStatus; discards: Discard[] };
+
+export interface DiffHunk {
+  id: string;
+  oldStart: number;
+  oldLines: number;
+  newStart: number;
+  newLines: number;
+  section: string;
+  /** As git prints them: first char " ", "+", "-" or "\\". */
+  lines: string[];
+}
+
+export interface FileDiff {
+  path: string;
+  oldPath: string | null;
+  staged: boolean;
+  untracked: boolean;
+  binary: boolean;
+  tooLarge: boolean;
+  conflicted: boolean;
+  notes: string[];
+  hunks: DiffHunk[];
+  added: number;
+  removed: number;
+  oldSize: number | null;
+  newSize: number | null;
+}
+
+export type UndoOutcome =
+  | { outcome: "empty" }
+  | { outcome: "restored"; entry: Discard }
+  | { outcome: "failed"; entry: Discard; reason: string };
+
+export interface RecentProject {
+  path: string;
+  name: string;
+  openedAt: number;
+  exists: boolean;
+}
+
+export interface DirEntry {
+  name: string;
+  /** Project-relative, `/`-separated. */
+  path: string;
+  kind: "file" | "dir";
+  symlink: boolean;
+  ignored: boolean;
+}
+
+export type LineEnding = "lf" | "crlf" | "mixed" | "none";
+
+export type FileContent =
+  | {
+      kind: "text";
+      content: string;
+      lineEnding: LineEnding;
+      bom: boolean;
+      encoding: string;
+      finalNewline: boolean;
+      size: number;
+      highlight: boolean;
+      readOnly: string | null;
+    }
+  | { kind: "binary"; size: number }
+  | { kind: "tooLarge"; size: number };
+
+/** Where a file lives: the open project, or tergen's config folder (settings.json). */
+export type FileSource = "project" | "config";
+
+export interface FileMatch {
+  path: string;
+  score: number;
+  indices: number[];
+}
+
+export interface SearchResult {
+  matches: FileMatch[];
+  total: number;
+  truncated: boolean;
 }
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -92,6 +244,72 @@ export const ipc = {
     return writeText(text);
   },
 
+  // ---------- projects ----------
+
+  projectOpen: (path: string): Promise<ProjectInfo> => call("project_open", { path }),
+  projectClose: (): Promise<void> => (inTauri ? call("project_close") : Promise.resolve()),
+  projectLaunchPath: (): Promise<string | null> =>
+    inTauri ? call("project_launch_path") : Promise.resolve(null),
+  recentList: (): Promise<RecentProject[]> => (inTauri ? call("recent_list") : Promise.resolve([])),
+  recentRemove: (path: string): Promise<void> => call("recent_remove", { path }),
+  projectStateGet: <T>(): Promise<T | null> => call("project_state_get"),
+  projectStateSet: (value: unknown): Promise<void> => call("project_state_set", { value }),
+
+  /** Native folder picker. Null when cancelled. */
+  pickFolder: async (): Promise<string | null> => {
+    if (!inTauri) return null;
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const r = await open({ directory: true, multiple: false, title: "Open Folder" });
+    return typeof r === "string" ? r : null;
+  },
+
+  // ---------- files ----------
+
+  listDir: (path: string): Promise<DirEntry[]> => call("fs_list_dir", { path }),
+  createFile: (path: string): Promise<void> => call("fs_create_file", { path }),
+  createDir: (path: string): Promise<void> => call("fs_create_dir", { path }),
+  rename: (from: string, to: string): Promise<void> => call("fs_rename", { from, to }),
+  trash: (path: string): Promise<void> => call("fs_trash", { path }),
+  absolutePath: (path: string): Promise<string> => call("fs_absolute", { path }),
+  reveal: (path: string): Promise<void> => call("fs_reveal", { path }),
+  openExternal: (path: string): Promise<void> => call("fs_open_external", { path }),
+  readText: (source: FileSource, path: string): Promise<FileContent> =>
+    call("fs_read_text", { source, path }),
+  writeText: (request: {
+    source: FileSource;
+    path: string;
+    content: string;
+    lineEnding: LineEnding;
+    bom: boolean;
+  }): Promise<void> => call("fs_write_text", { request }),
+
+  quickOpenSearch: (query: string, limit: number): Promise<SearchResult> =>
+    call("quick_open_search", { query, limit }),
+
+  // ---------- git ----------
+
+  gitStatus: (): Promise<GitState> =>
+    inTauri ? call("git_status") : Promise.resolve({ state: "notRepo" }),
+  gitDiff: (path: string, staged: boolean): Promise<FileDiff> => call("git_diff", { path, staged }),
+  gitStageHunk: (path: string, id: string): Promise<void> => call("git_stage_hunk", { path, id }),
+  gitUnstageHunk: (path: string, id: string): Promise<void> =>
+    call("git_unstage_hunk", { path, id }),
+  gitStageFile: (path: string): Promise<void> => call("git_stage_file", { path }),
+  gitUnstageFile: (path: string): Promise<void> => call("git_unstage_file", { path }),
+  gitDiscardHunk: (path: string, staged: boolean, id: string): Promise<Discard> =>
+    call("git_discard_hunk", { path, staged, id }),
+  gitDiscardFile: (path: string, staged: boolean): Promise<Discard> =>
+    call("git_discard_file", { path, staged }),
+  gitUndoDiscard: (): Promise<UndoOutcome> => call("git_undo_discard"),
+  gitDiscardDrop: (id: string): Promise<void> => call("git_discard_drop", { id }),
+  gitDiscardText: (id: string): Promise<string> => call("git_discard_text", { id }),
+  gitDiscardRestoreCopy: (id: string): Promise<string> => call("git_discard_restore_copy", { id }),
+  gitInit: (branch: string, gitignore: string[], commit: boolean): Promise<void> =>
+    call("git_init", { branch, gitignore, commit }),
+
+  /** macOS: Command Line Tools installer; elsewhere the git download page. */
+  gitInstallHelp: (): Promise<void> => call("git_install_help"),
+
   settingsOpen: (): Promise<string> =>
     inTauri ? call<string>("settings_open") : Promise.reject(new Error("Not running in tergen")),
 };
@@ -106,4 +324,5 @@ export async function listen<T>(event: string, fn: (payload: T) => void): Promis
 export const EVENTS = {
   settingsChanged: "settings://changed",
   sessionExit: "session://exit",
+  fsChanged: "fs://changed",
 } as const;
