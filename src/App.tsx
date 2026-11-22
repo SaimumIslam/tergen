@@ -11,13 +11,16 @@ import {
 import { installKeyDispatcher } from "./commands/dispatcher";
 import { ipc } from "./ipc";
 import { Palette } from "./layout/Palette";
-import { EditorPane, TerminalPane } from "./layout/Panes";
+import { EditorPane } from "./layout/Panes";
 import { Sidebar } from "./layout/Sidebar";
 import { Splitter } from "./layout/Splitter";
 import { StatusBar } from "./layout/StatusBar";
 import { TitleBar } from "./layout/TitleBar";
 import { Toasts } from "./layout/Toasts";
 import { settings } from "./settings/store";
+import { ConfirmClose } from "./terminal/ConfirmClose";
+import { newSession, sessions } from "./terminal/sessions";
+import { TerminalPane } from "./terminal/TerminalPane";
 import { applyTheme, resolveTheme } from "./theme";
 
 registerBuiltinCommands();
@@ -28,6 +31,8 @@ export function App() {
   onMount(() => {
     const dispose = installKeyDispatcher(keymap, registry);
     onCleanup(dispose);
+    // Phase 2 ties this to opening a project (default profile on project start).
+    if (sessions().length === 0) newSession();
   });
 
   // Settings → theme, fonts, layout defaults. Re-runs on every live reload.
@@ -51,10 +56,17 @@ export function App() {
           <Sidebar />
         </Show>
         <main class="main">
+          {/* Hidden, never unmounted: sessions keep running and keep scrollback. */}
+          <div
+            class="main-slot"
+            style={{
+              "flex-basis": `${terminalRatio() * 100}%`,
+              display: terminalVisible() ? "flex" : "none",
+            }}
+          >
+            <TerminalPane />
+          </div>
           <Show when={terminalVisible()}>
-            <div class="main-slot" style={{ "flex-basis": `${terminalRatio() * 100}%` }}>
-              <TerminalPane />
-            </div>
             <Splitter ratio={terminalRatio()} onChange={setTerminalRatio} />
           </Show>
           <div class="main-slot grow">
@@ -68,6 +80,7 @@ export function App() {
       <Show when={paletteOpen()}>
         <Palette />
       </Show>
+      <ConfirmClose />
       <Toasts />
     </div>
   );

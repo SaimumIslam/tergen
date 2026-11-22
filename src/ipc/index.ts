@@ -6,13 +6,26 @@
 import type { Snapshot } from "../settings/types";
 
 export interface IpcError {
-  code: "io" | "internal";
+  code: "io" | "internal" | "spawn" | "not_found";
   message: string;
 }
 
 export interface AppInfo {
   version: string;
   platform: "macos" | "linux" | "windows" | string;
+}
+
+export interface SessionInfo {
+  id: number;
+  pid: number | null;
+  command: string;
+  cwd: string;
+}
+
+export interface SessionExit {
+  id: number;
+  code: number | null;
+  signal: string | null;
 }
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -44,6 +57,41 @@ export const ipc = {
   settingsGet: (): Promise<Snapshot | null> =>
     inTauri ? call<Snapshot>("settings_get") : Promise.resolve(null),
 
+  /** Start a shell. `onOutput` receives raw PTY bytes; ack them after use. */
+  sessionSpawn: async (
+    request: { cwd?: string; cols: number; rows: number },
+    onOutput: (bytes: Uint8Array) => void,
+  ): Promise<SessionInfo> => {
+    if (!inTauri) throw { code: "spawn", message: "Terminals need the tergen app." };
+    const { Channel } = await import("@tauri-apps/api/core");
+    const output = new Channel<ArrayBuffer>();
+    output.onmessage = (buf) => onOutput(new Uint8Array(buf));
+    return call<SessionInfo>("session_spawn", { request, output });
+  },
+
+  sessionWrite: (id: number, input: { data?: string; bytes?: number[] }): Promise<void> =>
+    call("session_write", { id, data: input.data ?? null, bytes: input.bytes ?? null }),
+
+  sessionResize: (id: number, cols: number, rows: number): Promise<void> =>
+    call("session_resize", { id, cols, rows }),
+
+  sessionAck: (id: number, bytes: number): Promise<void> => call("session_ack", { id, bytes }),
+
+  /** Foreground program name if something other than the shell is running. */
+  sessionBusy: (id: number): Promise<string | null> => call("session_busy", { id }),
+
+  sessionClose: (id: number): Promise<void> => call("session_close", { id }),
+
+  clipboardRead: async (): Promise<string> => {
+    const { readText } = await import("@tauri-apps/plugin-clipboard-manager");
+    return readText();
+  },
+
+  clipboardWrite: async (text: string): Promise<void> => {
+    const { writeText } = await import("@tauri-apps/plugin-clipboard-manager");
+    return writeText(text);
+  },
+
   settingsOpen: (): Promise<string> =>
     inTauri ? call<string>("settings_open") : Promise.reject(new Error("Not running in tergen")),
 };
@@ -57,4 +105,5 @@ export async function listen<T>(event: string, fn: (payload: T) => void): Promis
 
 export const EVENTS = {
   settingsChanged: "settings://changed",
+  sessionExit: "session://exit",
 } as const;

@@ -34,11 +34,13 @@ Where design and spec disagree, the decisions below win.
 - `settings.json` loader: defaults, live reload, keep last valid on error (state 1c).
 - Backend: task runtime, typed IPC, process-group spawn + cleanup on close (Unix pgid, Windows Job Objects).
 
-## Phase 1 — Terminal core
+## Phase 1 — Terminal core ✅ (2026-11-22)
 - PTY (ConPTY on Windows) + xterm.js WebGL; output batching/flow control (100 MB stays responsive).
 - Session tabs: new, close, rename (2b), confirm close busy agent (2c), exited state + scrollback + Restart (2d).
 - Shell profile; login-shell `PATH` resolution (macOS/Linux GUI apps don't inherit it).
 - Graceful stop → force-kill timeout. Platform copy/paste.
+
+_Notes: busy-session detection (2c) is Unix-only (foreground process group); on Windows closing never prompts for plain shells. Cold start with terminal ≈ 447 ms (xterm loads as a separate chunk after first paint)._
 
 ## Phase 2 — Project, explorer, Quick Open, editor
 - Welcome screen + recents (1a); per-project state in app data.

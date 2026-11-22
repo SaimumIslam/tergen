@@ -3,4 +3,6 @@
 
 pub mod jsonc;
 pub mod process;
+pub mod pty;
 pub mod settings;
+pub mod shell_env;

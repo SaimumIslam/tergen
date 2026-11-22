@@ -35,3 +35,9 @@ export function showToast(text: string, tone: Toast["tone"] = "info", ms = 3200)
 export function focusArea(scope: string): void {
   document.querySelector<HTMLElement>(`[data-scope="${scope}"]`)?.focus();
 }
+
+/** Run `fn` after the next paint (or right away if the window is hidden, where rAF is paused). */
+export function afterPaint(fn: () => void): void {
+  if (document.visibilityState === "visible") requestAnimationFrame(() => setTimeout(fn));
+  else setTimeout(fn);
+}

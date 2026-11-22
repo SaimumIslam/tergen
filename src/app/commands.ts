@@ -4,6 +4,7 @@ import { defaultKeybindings } from "../commands/defaults";
 import { Keymap } from "../commands/keybindings";
 import { CommandRegistry } from "../commands/registry";
 import { errorMessage, ipc } from "../ipc";
+import { focusActiveTerminal, terminalCommands } from "../terminal/commands";
 import {
   focusArea,
   paletteOpen,
@@ -56,7 +57,7 @@ export function registerBuiltinCommands(): void {
       title: "Focus Terminal",
       run: () => {
         setTerminalVisible(true);
-        queueMicrotask(() => focusArea("terminal"));
+        queueMicrotask(() => focusActiveTerminal() || focusArea("terminal"));
       },
     },
     {
@@ -81,5 +82,5 @@ export function registerBuiltinCommands(): void {
       },
     },
   ];
-  for (const c of cmds) registry.register(c);
+  for (const c of [...cmds, ...terminalCommands]) registry.register(c);
 }

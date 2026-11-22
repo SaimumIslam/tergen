@@ -8,6 +8,11 @@ pub enum IpcError {
     Io(String),
     #[error("{0}")]
     Internal(String),
+    /// A process could not be started; the message names the exact command.
+    #[error("{0}")]
+    Spawn(String),
+    #[error("{0}")]
+    NotFound(String),
 }
 
 impl From<std::io::Error> for IpcError {
@@ -19,6 +24,18 @@ impl From<std::io::Error> for IpcError {
 impl From<tauri::Error> for IpcError {
     fn from(e: tauri::Error) -> Self {
         IpcError::Internal(e.to_string())
+    }
+}
+
+impl From<tergen_core::pty::PtyError> for IpcError {
+    fn from(e: tergen_core::pty::PtyError) -> Self {
+        use tergen_core::pty::PtyError;
+        match e {
+            PtyError::Spawn { .. } => IpcError::Spawn(e.to_string()),
+            PtyError::Closed => IpcError::NotFound(e.to_string()),
+            PtyError::Io(e) => IpcError::Io(e.to_string()),
+            PtyError::Pty(m) => IpcError::Internal(m),
+        }
     }
 }
 

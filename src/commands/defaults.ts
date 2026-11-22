@@ -20,6 +20,11 @@ const ROWS: Row[] = [
   ["layout.toggleExplorer", "cmd+b", "ctrl+shift+b"],
   ["git.openChanges", "cmd+shift+g", "ctrl+shift+g"],
   ["settings.open", "cmd+,", "ctrl+,"],
+  // Terminal (must be terminal-safe: Cmd on macOS, Ctrl+Shift elsewhere).
+  // macOS copy/paste come from the Edit menu, so they have no binding here.
+  ["session.restart", "cmd+r", "ctrl+shift+r", "terminal"],
+  ["terminal.copy", "", "ctrl+shift+c", "terminal"],
+  ["terminal.paste", "", "ctrl+shift+v", "terminal"],
   // Editor
   ["editor.save", "cmd+s", "ctrl+s", "editor"],
   ["editor.find", "cmd+f", "ctrl+f", "editor"],
@@ -47,9 +52,8 @@ const ROWS: Row[] = [
 ];
 
 export function defaultKeybindings(platform: Platform): KeybindingEntry[] {
-  return ROWS.map(([command, mac, other, when]) => ({
-    key: platform === "mac" ? mac : other,
-    command,
-    ...(when ? { when } : {}),
-  }));
+  return ROWS.flatMap(([command, mac, other, when]) => {
+    const key = platform === "mac" ? mac : other;
+    return key ? [{ key, command, ...(when ? { when } : {}) }] : [];
+  });
 }

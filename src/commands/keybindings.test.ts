@@ -27,6 +27,14 @@ describe("Keymap defaults", () => {
     });
   }
 
+  for (const platform of ["mac", "linux", "windows"] as const) {
+    it(`terminal-scoped defaults never take plain keys on ${platform}`, () => {
+      for (const e of defaultKeybindings(platform).filter((b) => b.when === "terminal")) {
+        expect(isTerminalSafe(e.key, platform), e.command).toBe(true);
+      }
+    });
+  }
+
   it("global shortcuts work inside the terminal", () => {
     const km = new Keymap("linux", defaultKeybindings("linux"));
     expect(km.resolve("ctrl+shift+p", "terminal")).toEqual(["quickOpen.show"]);

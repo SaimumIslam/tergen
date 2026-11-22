@@ -1,29 +1,37 @@
 mod commands;
 mod error;
 mod logger;
+mod sessions;
 mod settings_watch;
 mod state;
 
 use state::AppState;
-use std::sync::Mutex;
+use std::sync::atomic::AtomicU32;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::{Manager, RunEvent};
+use tergen_core::process::ProcessRegistry;
 use tergen_core::process::DEFAULT_GRACE;
 use tergen_core::settings::SettingsStore;
+use tergen_core::shell_env;
 
 pub fn run() {
     let started = Instant::now();
     logger::init();
+    shell_env::prewarm();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .setup(move |app| {
             let config_dir = app.path().app_config_dir()?;
             let settings_path = config_dir.join("settings.json");
             app.manage(AppState {
                 started,
                 settings: Mutex::new(SettingsStore::new(settings_path.clone())),
-                processes: Default::default(),
+                processes: Arc::new(ProcessRegistry::new()),
+                sessions: Mutex::new(Default::default()),
+                next_session_id: AtomicU32::new(0),
             });
             if let Err(e) = settings_watch::spawn(app.handle().clone(), settings_path) {
                 log::error!("settings watcher failed to start: {e}");
@@ -36,6 +44,12 @@ pub fn run() {
             commands::log_frontend,
             commands::settings_get,
             commands::settings_open,
+            sessions::session_spawn,
+            sessions::session_write,
+            sessions::session_resize,
+            sessions::session_ack,
+            sessions::session_busy,
+            sessions::session_close,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build tergen");
