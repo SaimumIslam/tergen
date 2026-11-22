@@ -1,0 +1,24 @@
+[package]
+name = "tergen"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "A minimal workspace for terminal coding agents"
+
+[lib]
+name = "tergen_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7", features = [] }
+
+[dependencies]
+tergen-core = { path = "../crates/tergen-core" }
+tauri = { version = "2.12", features = [] }
+tauri-plugin-opener = "2.7"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+log.workspace = true
+notify.workspace = true

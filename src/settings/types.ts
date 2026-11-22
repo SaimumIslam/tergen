@@ -1,0 +1,83 @@
+/** Mirrors `tergen_core::settings` (keys as written in settings.json). */
+export interface Profile {
+  name: string;
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  cwd?: string;
+}
+
+export interface Settings {
+  theme: string;
+  "theme.followSystem": boolean;
+  "theme.dark": string;
+  "theme.light": string;
+  "editor.fontFamily": string;
+  "editor.fontSize": number;
+  "editor.lineHeight": number;
+  "editor.tabSize": number;
+  "editor.insertSpaces": boolean;
+  "editor.lineNumbers": boolean;
+  "terminal.fontFamily": string;
+  "terminal.fontSize": number;
+  "terminal.lineHeight": number;
+  "terminal.scrollback": number;
+  "terminal.shell": string | null;
+  "layout.sidebar": boolean;
+  "layout.statusBar": boolean;
+  "layout.terminalRatio": number;
+  "agent.defaultProfile": string;
+  "agent.sendSelectionAs": "reference" | "contents";
+  "agent.notifications": boolean;
+  profiles: Profile[];
+  "watcher.exclude": string[];
+}
+
+export interface SettingsError {
+  message: string;
+  line: number;
+  column: number;
+}
+
+export interface Snapshot {
+  path: string;
+  settings: Settings;
+  warnings: string[];
+  error: SettingsError | null;
+}
+
+/** Same defaults as the backend; used before the first load and in the browser. */
+export const DEFAULT_SETTINGS: Settings = {
+  theme: "minimal-dark",
+  "theme.followSystem": false,
+  "theme.dark": "minimal-dark",
+  "theme.light": "light",
+  "editor.fontFamily": "Geist Mono",
+  "editor.fontSize": 13,
+  "editor.lineHeight": 1.6,
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.lineNumbers": true,
+  "terminal.fontFamily": "Geist Mono",
+  "terminal.fontSize": 13,
+  "terminal.lineHeight": 1.35,
+  "terminal.scrollback": 10000,
+  "terminal.shell": null,
+  "layout.sidebar": true,
+  "layout.statusBar": true,
+  "layout.terminalRatio": 0.5,
+  "agent.defaultProfile": "shell",
+  "agent.sendSelectionAs": "reference",
+  "agent.notifications": true,
+  profiles: [],
+  "watcher.exclude": [
+    ".git",
+    "node_modules",
+    "target",
+    "build",
+    "dist",
+    ".next",
+    ".venv",
+    "__pycache__",
+  ],
+};

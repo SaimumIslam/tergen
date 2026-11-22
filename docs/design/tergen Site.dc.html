@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<title>tergen — run coding agents side by side</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#0b0c0e;} *{box-sizing:border-box;} a{color:#8ab4f8;text-decoration:none;} a:hover{text-decoration:underline;} button{font:inherit;}</style>
+</helmet>
+<div style="min-height:100vh; background:#0b0c0e; color:#e6e8ec; font-family:'Geist',system-ui,sans-serif; font-size:15px; line-height:1.55;">
+
+  <header style="position:sticky; top:0; z-index:10; background:rgba(11,12,14,.86); backdrop-filter:blur(12px); border-bottom:1px solid #1d1f24;">
+    <div style="max-width:1120px; margin:0 auto; height:56px; padding:0 24px; display:flex; align-items:center; gap:24px;">
+      <a href="#top" style="display:flex; align-items:center; gap:10px; color:#e6e8ec; text-decoration:none;">
+        <img src="assets/icon/AppIcon-64.png" alt="" style="width:28px; height:28px;">
+        <span style="font-weight:600; font-size:15px; letter-spacing:-.01em;">tergen</span>
+      </a>
+      <nav style="display:flex; gap:20px; font-size:13.5px; flex:1; flex-wrap:wrap;">
+        <a href="#features" style="color:#9a9fa9;">Features</a>
+        <a href="#install" style="color:#9a9fa9;">Install</a>
+        <a href="#shortcuts" style="color:#9a9fa9;">Shortcuts</a>
+        <a href="#roadmap" style="color:#9a9fa9;">Roadmap</a>
+        <a href="#contributing" style="color:#9a9fa9;">Contribute</a>
+      </nav>
+      <a href="https://github.com/tergen/tergen" style="height:32px; display:flex; align-items:center; gap:8px; padding:0 12px; border:1px solid #2c3038; border-radius:8px; color:#e6e8ec; font-size:13px; text-decoration:none;" style-hover="background:#16181c; text-decoration:none;">
+        <span>GitHub</span>
+        <span style="padding-left:8px; border-left:1px solid #2c3038; font-family:'Geist Mono',monospace; font-size:12px; color:#9a9fa9;">★ 2.4k</span>
+      </a>
+    </div>
+  </header>
+
+  <section id="top" style="max-width:1120px; margin:0 auto; padding:96px 24px 56px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:24px;">
+    <img src="assets/icon/AppIcon-256.png" alt="tergen" style="width:112px; height:112px;">
+    <div style="display:flex; align-items:center; gap:8px; height:26px; padding:0 10px; border:1px solid #23262c; border-radius:13px; font-size:12px; color:#9a9fa9;">
+      <span style="width:6px; height:6px; border-radius:50%; background:#8fd18f;"></span>
+      <span>v0.9.2 · open source · MIT</span>
+    </div>
+    <h1 style="margin:0; max-width:820px; font-size:clamp(38px,6vw,64px); line-height:1.04; font-weight:600; letter-spacing:-.035em; text-wrap:balance;">Run coding agents side by side. Review every line they touch.</h1>
+    <p style="margin:0; max-width:600px; font-size:18px; color:#9a9fa9; text-wrap:pretty;">tergen is a desktop workspace for terminal agents. Claude Code, Codex and your dev server run in tabs; their changes land in a diff you can stage hunk by hunk.</p>
+    <div style="width:100%; max-width:520px; display:flex; flex-direction:column; gap:10px;">
+      <div style="display:flex; align-items:center; gap:10px; height:48px; padding:0 6px 0 16px; background:#131417; border:1px solid #2c3038; border-radius:10px; font-family:'Geist Mono',monospace; font-size:14px; text-align:left;">
+        <span style="color:#e8b04a;">$</span>
+        <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ heroCmd }}</span>
+        <button onClick="{{ copyHero }}" style="height:34px; padding:0 12px; border:0; border-radius:7px; background:#e6e8ec; color:#0b0c0e; font-family:'Geist',sans-serif; font-size:13px; font-weight:500; cursor:pointer;" style-hover="background:#ffffff;">{{ heroCopyLabel }}</button>
+      </div>
+      <span style="font-size:12.5px; color:#6b707a;">macOS 13+ · Linux builds on <a href="#roadmap">the roadmap</a></span>
+    </div>
+  </section>
+
+  <section style="max-width:1280px; margin:0 auto; padding:0 24px 112px;">
+    <img src="assets/readme/screenshot.png" alt="tergen workspace: Claude Code session, plan awaiting approval, and a staged diff" style="display:block; width:100%; height:auto; border-radius:12px; border:1px solid #23262c; box-shadow:0 40px 120px rgba(0,0,0,.6);">
+  </section>
+
+  <section id="features" style="max-width:1120px; margin:0 auto; padding:0 24px 112px; display:flex; flex-direction:column; gap:40px;">
+    <div style="display:flex; flex-direction:column; gap:10px; max-width:620px;">
+      <span style="font-family:'Geist Mono',monospace; font-size:12px; color:#e8b04a;">Features</span>
+      <h2 style="margin:0; font-size:34px; line-height:1.15; font-weight:600; letter-spacing:-.025em;">An editor built around the agent, not the other way round.</h2>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:1px; background:#1d1f24; border:1px solid #1d1f24; border-radius:12px; overflow:hidden;">
+      <sc-for list="{{ features }}" as="f" hint-placeholder-count="6">
+        <div style="display:flex; flex-direction:column; gap:8px; padding:28px; background:#0f1012;">
+          <span style="font-family:'Geist Mono',monospace; font-size:13px; color:{{ f.tint }};">{{ f.glyph }}</span>
+          <span style="font-size:16px; font-weight:500;">{{ f.title }}</span>
+          <span style="font-size:14px; color:#9a9fa9; text-wrap:pretty;">{{ f.body }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section id="install" style="max-width:1120px; margin:0 auto; padding:0 24px 112px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:48px; align-items:start;">
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <span style="font-family:'Geist Mono',monospace; font-size:12px; color:#e8b04a;">Quick start</span>
+      <h2 style="margin:0; font-size:34px; line-height:1.15; font-weight:600; letter-spacing:-.025em;">Installed and running an agent in a minute.</h2>
+      <p style="margin:0; color:#9a9fa9; text-wrap:pretty;">tergen doesn't ship its own model. It runs the agent CLIs you already have installed and logged in, so keys and billing stay with you.</p>
+    </div>
+    <div style="display:flex; flex-direction:column; background:#0f1012; border:1px solid #23262c; border-radius:12px; overflow:hidden;">
+      <div style="display:flex; gap:2px; padding:6px; border-bottom:1px solid #1d1f24;">
+        <sc-for list="{{ methods }}" as="m" hint-placeholder-count="3">
+          <button onClick="{{ m.pick }}" style="height:30px; padding:0 12px; border:0; border-radius:7px; background:{{ m.bg }}; color:{{ m.color }}; font-size:13px; cursor:pointer;">{{ m.label }}</button>
+        </sc-for>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:2px; padding:18px 20px 20px; font-family:'Geist Mono',monospace; font-size:13.5px; line-height:1.9;">
+        <sc-for list="{{ steps }}" as="s" hint-placeholder-count="3">
+          <div style="display:flex; gap:12px; min-width:0;">
+            <span style="color:{{ s.pColor }}; flex:none;">{{ s.prompt }}</span>
+            <span style="color:{{ s.color }}; overflow-wrap:anywhere;">{{ s.text }}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 20px; border-top:1px solid #1d1f24; font-size:12.5px; color:#6b707a;">
+        <span>{{ methodNote }}</span>
+        <button onClick="{{ copySteps }}" style="height:26px; padding:0 10px; border:1px solid #2c3038; border-radius:6px; background:transparent; color:#c9ccd2; font-size:12px; cursor:pointer;" style-hover="background:#16181c;">{{ stepsCopyLabel }}</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="shortcuts" style="max-width:1120px; margin:0 auto; padding:0 24px 112px; display:flex; flex-direction:column; gap:32px;">
+    <div style="display:flex; flex-direction:column; gap:10px; max-width:620px;">
+      <span style="font-family:'Geist Mono',monospace; font-size:12px; color:#e8b04a;">Keyboard</span>
+      <h2 style="margin:0; font-size:34px; line-height:1.15; font-weight:600; letter-spacing:-.025em;">Review at the speed you read.</h2>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:32px;">
+      <sc-for list="{{ shortcutGroups }}" as="g" hint-placeholder-count="3">
+        <div style="display:flex; flex-direction:column;">
+          <span style="padding-bottom:10px; font-size:12.5px; color:#6b707a;">{{ g.name }}</span>
+          <sc-for list="{{ g.items }}" as="k" hint-placeholder-count="4">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; height:40px; border-top:1px solid #1d1f24; font-size:14px;">
+              <span style="color:#c9ccd2;">{{ k.label }}</span>
+              <span style="min-width:28px; height:24px; padding:0 7px; display:flex; align-items:center; justify-content:center; background:#16181c; border:1px solid #2c3038; border-radius:5px; font-family:'Geist Mono',monospace; font-size:12px; color:#e6e8ec;">{{ k.key }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section id="roadmap" style="max-width:1120px; margin:0 auto; padding:0 24px 112px; display:flex; flex-direction:column; gap:32px;">
+    <div style="display:flex; flex-direction:column; gap:10px; max-width:620px;">
+      <span style="font-family:'Geist Mono',monospace; font-size:12px; color:#e8b04a;">Roadmap</span>
+      <h2 style="margin:0; font-size:34px; line-height:1.15; font-weight:600; letter-spacing:-.025em;">Where it's going.</h2>
+      <p style="margin:0; color:#9a9fa9;">Planned in the open. Vote or propose on <a href="https://github.com/tergen/tergen/discussions">Discussions</a>.</p>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:16px;">
+      <sc-for list="{{ roadmap }}" as="r" hint-placeholder-count="3">
+        <div style="display:flex; flex-direction:column; gap:14px; padding:24px; background:#0f1012; border:1px solid #1d1f24; border-radius:12px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="width:7px; height:7px; border-radius:50%; background:{{ r.dot }};"></span>
+            <span style="font-size:14px; font-weight:500;">{{ r.name }}</span>
+            <span style="margin-left:auto; font-family:'Geist Mono',monospace; font-size:11.5px; color:#6b707a;">{{ r.when }}</span>
+          </div>
+          <sc-for list="{{ r.items }}" as="it" hint-placeholder-count="4">
+            <div style="display:flex; gap:10px; font-size:14px; color:{{ it.color }};">
+              <span style="flex:none; width:14px; color:{{ r.dot }};">{{ it.mark }}</span>
+              <span>{{ it.t }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section id="contributing" style="max-width:1120px; margin:0 auto; padding:0 24px 112px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:16px;">
+    <div style="display:flex; flex-direction:column; gap:16px; padding:32px; background:#0f1012; border:1px solid #1d1f24; border-radius:12px;">
+      <span style="font-family:'Geist Mono',monospace; font-size:12px; color:#e8b04a;">Contributing</span>
+      <h3 style="margin:0; font-size:24px; font-weight:600; letter-spacing:-.02em;">Patches welcome — agent-written ones too.</h3>
+      <p style="margin:0; color:#9a9fa9; text-wrap:pretty;">Read CONTRIBUTING.md, pick an issue tagged <span style="font-family:'Geist Mono',monospace; font-size:13px; color:#c9ccd2;">good first issue</span>, and open a draft PR early. If an agent wrote it, say which one — we review it the same way.</p>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:4px;">
+        <a href="https://github.com/tergen/tergen/blob/main/CONTRIBUTING.md" style="height:34px; display:flex; align-items:center; padding:0 14px; border-radius:8px; background:#e6e8ec; color:#0b0c0e; font-size:13px; font-weight:500; text-decoration:none;">Contributing guide</a>
+        <a href="https://github.com/tergen/tergen/issues?q=label%3A%22good+first+issue%22" style="height:34px; display:flex; align-items:center; padding:0 14px; border-radius:8px; border:1px solid #2c3038; color:#e6e8ec; font-size:13px; text-decoration:none;">Good first issues</a>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:16px; padding:32px; background:#0f1012; border:1px solid #1d1f24; border-radius:12px;">
+      <span style="font-family:'Geist Mono',monospace; font-size:12px; color:#e8b04a;">Sponsors</span>
+      <h3 style="margin:0; font-size:24px; font-weight:600; letter-spacing:-.02em;">Keep it independent.</h3>
+      <p style="margin:0; color:#9a9fa9; text-wrap:pretty;">tergen is maintained by a small team with no VC funding. Sponsorship pays for signing certificates, CI minutes and maintainer time.</p>
+      <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;">
+        <sc-for list="{{ sponsorSlots }}" as="sp" hint-placeholder-count="3">
+          <div style="height:56px; display:flex; align-items:center; justify-content:center; border:1px dashed #2c3038; border-radius:8px; font-size:12px; color:#5c616b;">{{ sp }}</div>
+        </sc-for>
+      </div>
+      <a href="https://github.com/sponsors/tergen" style="align-self:flex-start; height:34px; display:flex; align-items:center; gap:8px; padding:0 14px; border-radius:8px; border:1px solid rgba(232,176,74,.35); background:rgba(232,176,74,.1); color:#e8b04a; font-size:13px; text-decoration:none;">♥ Sponsor on GitHub</a>
+    </div>
+  </section>
+
+  <footer style="border-top:1px solid #1d1f24;">
+    <div style="max-width:1120px; margin:0 auto; padding:28px 24px; display:flex; flex-wrap:wrap; align-items:center; gap:16px; font-size:13px; color:#6b707a;">
+      <img src="assets/icon/AppIcon-32.png" alt="" style="width:20px; height:20px;">
+      <span>tergen is released under the <a href="https://github.com/tergen/tergen/blob/main/LICENSE">MIT License</a>.</span>
+      <span style="flex:1;"></span>
+      <a href="https://github.com/tergen/tergen/releases" style="color:#9a9fa9;">Releases</a>
+      <a href="https://github.com/tergen/tergen/blob/main/CHANGELOG.md" style="color:#9a9fa9;">Changelog</a>
+      <a href="https://github.com/tergen/tergen/security" style="color:#9a9fa9;">Security</a>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+const METHODS={
+  brew:{label:'Homebrew',note:'Signed & notarized · auto-updates',steps:[['$','brew install --cask tergen'],['$','cd ~/code/my-project'],['$','tergen .'],['#','new tab ⌘T → claude, codex, or any CLI']]},
+  curl:{label:'Script',note:'Installs to ~/Applications',steps:[['$','curl -fsSL https://tergen.dev/install.sh | sh'],['$','tergen ~/code/my-project']]},
+  src:{label:'From source',note:'Requires Node 20 and Rust 1.78+',steps:[['$','git clone https://github.com/tergen/tergen'],['$','cd tergen && pnpm install'],['$','pnpm dev']]}
+};
+const FEATURES=[
+  {glyph:'▤ ▤ ▤',tint:'#e8b04a',title:'Agents in tabs',body:'Claude Code, Codex, Aider or a plain shell — each in its own terminal tab, all running at once against the same repo.'},
+  {glyph:'± hunk',tint:'#8fd18f',title:'Hunk-level review',body:'Every edit an agent makes shows up as a diff. Stage, discard, or send a hunk back with a note, without leaving the keyboard.'},
+  {glyph:'● needs input',tint:'#e8b04a',title:'Knows when you’re needed',body:'When a session asks a question or posts a plan, it surfaces in the title bar. Nothing waits silently in a background tab.'},
+  {glyph:'✓ plan',tint:'#8ab4f8',title:'Approve plans first',body:'Agents that plan get a checklist with risky steps flagged — installs a package, edits secrets, runs a command — before anything runs.'},
+  {glyph:'62% · $2.14',tint:'#9a9fa9',title:'Context & cost, visible',body:'Context window usage, spend and session time for each agent, in the status bar where you can see them.'},
+  {glyph:'⎇ main',tint:'#8ab4f8',title:'Git, scoped to the session',body:'See exactly what changed since an agent started, draft commit messages from staged changes, and commit with ⌘↵.'}
+];
+const SHORTCUTS=[
+  {name:'Workspace',items:[{label:'Search files & commands',key:'⌘P'},{label:'Toggle sidebar',key:'⌘B'},{label:'Toggle terminal',key:'⌃`'},{label:'Find in project',key:'⇧⌘F'}]},
+  {name:'Review',items:[{label:'Next / previous hunk',key:'j  k'},{label:'Stage hunk',key:'s'},{label:'Discard hunk',key:'x'},{label:'Ask agent about hunk',key:'a'}]},
+  {name:'Agents',items:[{label:'Edit selection with AI',key:'⌘K'},{label:'Send path to agent',key:'⌘⇧↵'},{label:'Open changes',key:'⌘⇧G'},{label:'Commit staged',key:'⌘↵'}]}
+];
+const ROADMAP=[
+  {name:'Shipped',when:'0.9',dot:'#8fd18f',items:['Multi-agent terminal tabs','Hunk staging & discard','Plan approval with risk flags','Session-scoped changes']},
+  {name:'Next',when:'1.0',dot:'#e8b04a',items:['Linux builds (AppImage, .deb)','Git worktree per agent','Restore sessions after restart','Plugin API for custom agents']},
+  {name:'Later',when:'1.x',dot:'#5c616b',items:['Windows','Remote workspaces over SSH','Shared review links','Agent-to-agent handoff']}
+];
+class Component extends DCLogic {
+  state={method:'brew',copied:null};
+  copy(text,key){ try{navigator.clipboard.writeText(text);}catch(e){} this.setState({copied:key}); clearTimeout(this.t); this.t=setTimeout(()=>this.setState({copied:null}),1400); }
+  renderVals(){
+    const st=this.state, m=METHODS[st.method];
+    const done=st.method==='brew'?2:-1;
+    return {
+      heroCmd:METHODS.brew.steps[0][1],
+      heroCopyLabel:st.copied==='hero'?'Copied':'Copy',
+      copyHero:()=>this.copy(METHODS.brew.steps[0][1],'hero'),
+      features:FEATURES,
+      methods:Object.entries(METHODS).map(([k,v])=>({label:v.label,bg:k===st.method?'#1d1f24':'transparent',color:k===st.method?'#e6e8ec':'#9a9fa9',pick:()=>this.setState({method:k})})),
+      steps:m.steps.map(([p,t])=>({prompt:p,text:t,pColor:p==='#'?'#5c616b':'#e8b04a',color:p==='#'?'#6b707a':'#e6e8ec'})),
+      methodNote:m.note,
+      stepsCopyLabel:st.copied==='steps'?'Copied':'Copy',
+      copySteps:()=>this.copy(m.steps.filter(s=>s[0]==='$').map(s=>s[1]).join('\n'),'steps'),
+      shortcutGroups:SHORTCUTS,
+      roadmap:ROADMAP.map(r=>({...r,items:r.items.map(t=>({t,mark:r.name==='Shipped'?'✓':'○',color:r.name==='Later'?'#9a9fa9':'#c9ccd2'}))})),
+      sponsorSlots:['Your logo','Your logo','Your logo']
+    };
+  }
+}
+</script>
+</body>
+</html>

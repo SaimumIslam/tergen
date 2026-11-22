@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#050506;} a{color:#8ab4f8;text-decoration:none;} a:hover{text-decoration:underline;}</style>
+</helmet>
+<section style="padding:64px; display:flex; flex-direction:column; gap:32px; font-family:'Geist',system-ui,sans-serif; color:#e6e8ec;">
+  <div style="display:flex; flex-direction:column; gap:6px;">
+    <span style="font-size:22px; font-weight:500;">Agent Workspace — app icon</span>
+    <span style="font-size:13px; color:#6b707a;">Three directions on the macOS grid, shown at 512 and down to 16px.</span>
+  </div>
+  <div style="display:flex; flex-wrap:wrap; gap:24px;">
+
+    <div id="1a" style="width:420px; display:flex; flex-direction:column; gap:24px; padding:28px; background:#0f1012; border:1px solid #1d1f24; border-radius:14px;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span style="font-family:'Geist Mono',monospace; font-size:11px; padding:3px 7px; border-radius:5px; background:#23262c; color:#e8b04a;">1a</span>
+        <span style="font-size:14px; font-weight:500;">Split pane</span>
+        <span style="font-size:12px; color:#6b707a;">editor + live terminal</span>
+      </div>
+      <sc-for list="{{ sizes }}" as="s" hint-placeholder-count="1">
+        <div style="display:flex; justify-content:center;">
+          <svg width="{{ s.big }}" height="{{ s.big }}" viewBox="0 0 1024 1024">
+            <defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22252b"></stop><stop offset="1" stop-color="#0b0c0e"></stop></linearGradient></defs>
+            <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#ga)"></rect>
+            <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#2c3038" stroke-width="2"></rect>
+            <rect x="228" y="268" width="568" height="488" rx="60" fill="#0b0c0e" stroke="#3a3e46" stroke-width="26"></rect>
+            <line x1="470" y1="281" x2="470" y2="743" stroke="#3a3e46" stroke-width="26"></line>
+            <rect x="300" y="560" width="86" height="120" rx="12" fill="#e8b04a"></rect>
+            <rect x="534" y="360" width="190" height="34" rx="17" fill="#5c616b"></rect>
+            <rect x="534" y="440" width="130" height="34" rx="17" fill="#3a3e46"></rect>
+            <rect x="534" y="520" width="170" height="34" rx="17" fill="#3a3e46"></rect>
+          </svg>
+        </div>
+      </sc-for>
+      <div style="display:flex; align-items:flex-end; justify-content:center; gap:20px;">
+        <sc-for list="{{ small }}" as="n" hint-placeholder-count="4">
+          <svg width="{{ n }}" height="{{ n }}" viewBox="0 0 1024 1024">
+            <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#ga)"></rect>
+            <rect x="228" y="268" width="568" height="488" rx="60" fill="#0b0c0e" stroke="#3a3e46" stroke-width="26"></rect>
+            <line x1="470" y1="281" x2="470" y2="743" stroke="#3a3e46" stroke-width="26"></line>
+            <rect x="300" y="560" width="86" height="120" rx="12" fill="#e8b04a"></rect>
+            <rect x="534" y="360" width="190" height="34" rx="17" fill="#5c616b"></rect>
+            <rect x="534" y="440" width="130" height="34" rx="17" fill="#3a3e46"></rect>
+            <rect x="534" y="520" width="170" height="34" rx="17" fill="#3a3e46"></rect>
+          </svg>
+        </sc-for>
+      </div>
+    </div>
+
+    <div id="1b" style="width:420px; display:flex; flex-direction:column; gap:24px; padding:28px; background:#0f1012; border:1px solid #1d1f24; border-radius:14px;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span style="font-family:'Geist Mono',monospace; font-size:11px; padding:3px 7px; border-radius:5px; background:#23262c; color:#e8b04a;">1b</span>
+        <span style="font-size:14px; font-weight:500;">Prompt</span>
+        <span style="font-size:12px; color:#6b707a;">chevron + waiting caret</span>
+      </div>
+      <sc-for list="{{ sizes }}" as="s" hint-placeholder-count="1">
+        <div style="display:flex; justify-content:center;">
+          <svg width="{{ s.big }}" height="{{ s.big }}" viewBox="0 0 1024 1024">
+            <defs><linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22252b"></stop><stop offset="1" stop-color="#0b0c0e"></stop></linearGradient></defs>
+            <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#gb)"></rect>
+            <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#2c3038" stroke-width="2"></rect>
+            <polyline points="300,352 460,512 300,672" fill="none" stroke="#e6e8ec" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            <rect x="540" y="612" width="200" height="80" rx="20" fill="#e8b04a"></rect>
+          </svg>
+        </div>
+      </sc-for>
+      <div style="display:flex; align-items:flex-end; justify-content:center; gap:20px;">
+        <sc-for list="{{ small }}" as="n" hint-placeholder-count="4">
+          <svg width="{{ n }}" height="{{ n }}" viewBox="0 0 1024 1024">
+            <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#gb)"></rect>
+            <polyline points="300,352 460,512 300,672" fill="none" stroke="#e6e8ec" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"></polyline>
+            <rect x="540" y="612" width="200" height="80" rx="20" fill="#e8b04a"></rect>
+          </svg>
+        </sc-for>
+      </div>
+    </div>
+
+    <div id="1c" style="width:420px; display:flex; flex-direction:column; gap:24px; padding:28px; background:#0f1012; border:1px solid #1d1f24; border-radius:14px;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span style="font-family:'Geist Mono',monospace; font-size:11px; padding:3px 7px; border-radius:5px; background:#23262c; color:#e8b04a;">1c</span>
+        <span style="font-size:14px; font-weight:500;">Sessions</span>
+        <span style="font-size:12px; color:#6b707a;">parallel agents, live status</span>
+      </div>
+      <sc-for list="{{ sizes }}" as="s" hint-placeholder-count="1">
+        <div style="display:flex; justify-content:center;">
+          <svg width="{{ s.big }}" height="{{ s.big }}" viewBox="0 0 1024 1024">
+            <defs><linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22252b"></stop><stop offset="1" stop-color="#0b0c0e"></stop></linearGradient></defs>
+            <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#gc)"></rect>
+            <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#2c3038" stroke-width="2"></rect>
+            <circle cx="320" cy="352" r="52" fill="#e8b04a"></circle>
+            <rect x="420" y="322" width="300" height="60" rx="30" fill="#e6e8ec"></rect>
+            <circle cx="320" cy="512" r="52" fill="#8ab4f8"></circle>
+            <rect x="420" y="482" width="220" height="60" rx="30" fill="#5c616b"></rect>
+            <circle cx="320" cy="672" r="52" fill="#8fd18f"></circle>
+            <rect x="420" y="642" width="260" height="60" rx="30" fill="#5c616b"></rect>
+          </svg>
+        </div>
+      </sc-for>
+      <div style="display:flex; align-items:flex-end; justify-content:center; gap:20px;">
+        <sc-for list="{{ small }}" as="n" hint-placeholder-count="4">
+          <svg width="{{ n }}" height="{{ n }}" viewBox="0 0 1024 1024">
+            <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#gc)"></rect>
+            <circle cx="320" cy="352" r="52" fill="#e8b04a"></circle>
+            <rect x="420" y="322" width="300" height="60" rx="30" fill="#e6e8ec"></rect>
+            <circle cx="320" cy="512" r="52" fill="#8ab4f8"></circle>
+            <rect x="420" y="482" width="220" height="60" rx="30" fill="#5c616b"></rect>
+            <circle cx="320" cy="672" r="52" fill="#8fd18f"></circle>
+            <rect x="420" y="642" width="260" height="60" rx="30" fill="#5c616b"></rect>
+          </svg>
+        </sc-for>
+      </div>
+    </div>
+
+  </div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() {
+    return { sizes: [{ big: 320 }], small: [128, 64, 32, 16] };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#050506;}a{color:#8ab4f8;text-decoration:none;}a:hover{color:#b3cdfa;}</style>
+</helmet>
+
+<section style="padding:56px; display:flex; flex-direction:column; gap:56px; font-family:'Geist',sans-serif; color:#d7d9de; font-size:12.5px;">
+  <div style="display:flex; flex-direction:column; gap:6px; max-width:760px;">
+    <div style="font-size:26px; font-weight:500; letter-spacing:-.01em;">Agent Workspace — remaining states</div>
+    <div style="color:#9a9fa9; font-size:14px; line-height:1.5; text-wrap:pretty;">Every flow not covered by the live prototype (<a href="Agent Workspace.dc.html">Agent Workspace</a>). Same tokens: Geist / Geist Mono, ink #0e0f12, amber for agent attention, blue for focus/selection.</div>
+  </div>
+
+  <!-- ===== FIRST RUN & SETTINGS ===== -->
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <div style="font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#6b707a;">First run & settings</div>
+    <div style="display:flex; flex-wrap:wrap; gap:40px; align-items:flex-start;">
+
+      <div id="1a" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">1a</span><span style="font-size:14px;">Welcome</span><span style="color:#6b707a;">No project open · drop a folder anywhere</span></div>
+        <div style="width:960px; height:600px; display:flex; flex-direction:column; background:#0e0f12; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="height:38px; flex:none; display:flex; align-items:center; gap:8px; padding:0 14px; border-bottom:1px solid #1d1f24; background:#0b0c0e;">
+            <span style="width:11px; height:11px; border-radius:50%; background:#3a3e46;"></span><span style="width:11px; height:11px; border-radius:50%; background:#3a3e46;"></span><span style="width:11px; height:11px; border-radius:50%; background:#3a3e46;"></span>
+          </div>
+          <div style="flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:56px; padding:72px 80px;">
+            <div style="display:flex; flex-direction:column; gap:28px;">
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <div style="font-size:24px; font-weight:500; letter-spacing:-.01em;">Agent Workspace</div>
+                <div style="color:#9a9fa9; font-size:13.5px; line-height:1.5;">Run coding agents next to your code. Open a folder to start.</div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <div style="height:40px; display:flex; align-items:center; justify-content:space-between; padding:0 14px; background:#d7d9de; color:#0b0c0e; border-radius:7px; font-weight:500;"><span>Open folder…</span><span style="font-family:'Geist Mono',monospace; font-size:11.5px; color:#4b5058;">⌘O</span></div>
+                <div style="height:40px; display:flex; align-items:center; justify-content:space-between; padding:0 14px; border:1px solid #2c3038; border-radius:7px;"><span>Clone repository…</span><span style="font-family:'Geist Mono',monospace; font-size:11.5px; color:#6b707a;">⇧⌘O</span></div>
+                <div style="height:40px; display:flex; align-items:center; justify-content:space-between; padding:0 14px; border:1px solid #2c3038; border-radius:7px;"><span>New empty project…</span><span style="font-family:'Geist Mono',monospace; font-size:11.5px; color:#6b707a;">⌘N</span></div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid #1d1f24;">
+                <div style="font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:#6b707a;">Agents found</div>
+                <div style="display:flex; align-items:center; gap:8px;"><span style="width:6px; height:6px; border-radius:50%; background:#8fd18f;"></span><span>Claude Code</span><span style="font-family:'Geist Mono',monospace; font-size:11px; color:#6b707a;">/opt/homebrew/bin/claude</span></div>
+                <div style="display:flex; align-items:center; gap:8px;"><span style="width:6px; height:6px; border-radius:50%; background:#8fd18f;"></span><span>Codex</span><span style="font-family:'Geist Mono',monospace; font-size:11px; color:#6b707a;">~/.local/bin/codex</span></div>
+                <div style="display:flex; align-items:center; gap:8px;"><span style="width:6px; height:6px; border-radius:50%; background:#4b5058;"></span><span style="color:#9a9fa9;">Aider</span><span style="color:#6b707a;">not on PATH ·</span><a href="#6a">set path</a></div>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; justify-content:space-between; padding:0 10px 8px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:#6b707a;"><span>Recent</span><span style="text-transform:none; letter-spacing:0;">⌘1–5</span></div>
+              <div style="display:flex; flex-direction:column; gap:3px; padding:10px; border-radius:7px; background:#16181c;">
+                <div style="display:flex; justify-content:space-between;"><span style="font-weight:500;">acme-api</span><span style="font-size:11.5px; color:#e8b04a;">2 sessions to restore</span></div>
+                <div style="font-family:'Geist Mono',monospace; font-size:11px; color:#6b707a;">~/code/acme-api · main</div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:3px; padding:10px; border-radius:7px;">
+                <div style="display:flex; justify-content:space-between;"><span>marketing-site</span><span style="font-size:11.5px; color:#6b707a;">yesterday</span></div>
+                <div style="font-family:'Geist Mono',monospace; font-size:11px; color:#6b707a;">~/code/marketing-site · feat/pricing</div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:3px; padding:10px; border-radius:7px;">
+                <div style="display:flex; justify-content:space-between;"><span>infra</span><span style="font-size:11.5px; color:#6b707a;">Nov 14</span></div>
+                <div style="font-family:'Geist Mono',monospace; font-size:11px; color:#6b707a;">~/work/infra · not a git repo</div>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:3px; padding:10px; border-radius:7px; opacity:.55;">
+                <div style="display:flex; justify-content:space-between;"><span style="text-decoration:line-through;">scratch</span><span style="font-size:11.5px; color:#f08a8a;">folder missing · remove</span></div>
+                <div style="font-family:'Geist Mono',monospace; font-size:11px; color:#6b707a;">~/Desktop/scratch</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="1b" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">1b</span><span style="font-size:14px;">Theme switcher</span><span style="color:#6b707a;">›Theme · arrows preview live, esc reverts</span></div>
+        <div style="width:520px; height:600px; position:relative; background:#f6f5f1; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="position:absolute; left:0; right:0; bottom:0; padding:0 28px 28px; display:flex; flex-direction:column; gap:3px; font-family:'Geist Mono',monospace; font-size:12px; line-height:20px; color:#3b3f46;">
+            <div><span style="color:#8a4fd1;">export async function</span> <span style="color:#2f63c4;">getUser</span>(id: <span style="color:#1a8a7c;">string</span>) {</div>
+            <div style="padding-left:16px;"><span style="color:#8a4fd1;">const</span> row = <span style="color:#8a4fd1;">await</span> db.users.<span style="color:#2f63c4;">find</span>(id);</div>
+            <div style="padding-left:16px;"><span style="color:#8a4fd1;">if</span> (!row) <span style="color:#8a4fd1;">throw new</span> <span style="color:#2f63c4;">NotFound</span>(<span style="color:#4f8a2f;">"user"</span>);</div>
+            <div style="padding-left:16px;"><span style="color:#8a4fd1;">return</span> row;</div>
+            <div>}</div>
+          </div>
+          <div style="position:absolute; left:50%; top:18px; transform:translateX(-50%); width:440px; background:#131417; border:1px solid #2c3038; border-radius:9px; box-shadow:0 18px 44px rgba(0,0,0,.35); overflow:hidden; color:#d7d9de;">
+            <div style="height:42px; display:flex; align-items:center; padding:0 14px; border-bottom:1px solid #23262c; font-size:13px;"><span style="color:#6b707a;">›</span><span style="padding-left:4px;">Theme</span><span style="width:1px; height:16px; background:#8ab4f8; margin-left:2px;"></span></div>
+            <div style="padding:5px; display:flex; flex-direction:column; gap:1px;">
+              <div style="height:28px; display:flex; align-items:center; gap:10px; padding:0 9px; border-radius:5px;"><span style="width:28px; height:14px; border-radius:3px; background:linear-gradient(90deg,#0e0f12 50%,#e8b04a 50%); outline:1px solid #3a3e46;"></span><span style="flex:1;">Graphite</span><span style="font-size:11.5px; color:#6b707a;">current</span></div>
+              <div style="height:28px; display:flex; align-items:center; gap:10px; padding:0 9px; border-radius:5px; background:#1d2129;"><span style="width:28px; height:14px; border-radius:3px; background:linear-gradient(90deg,#f6f5f1 50%,#8a4fd1 50%); outline:1px solid #3a3e46;"></span><span style="flex:1;">Paper</span><span style="font-size:11.5px; color:#8ab4f8;">previewing</span></div>
+              <div style="height:28px; display:flex; align-items:center; gap:10px; padding:0 9px; border-radius:5px;"><span style="width:28px; height:14px; border-radius:3px; background:linear-gradient(90deg,#14161f 50%,#7fd4c8 50%); outline:1px solid #3a3e46;"></span><span style="flex:1;">Midnight</span></div>
+              <div style="height:28px; display:flex; align-items:center; gap:10px; padding:0 9px; border-radius:5px;"><span style="width:28px; height:14px; border-radius:3px; background:linear-gradient(90deg,#1b1a17 50%,#f2b482 50%); outline:1px solid #3a3e46;"></span><span style="flex:1;">Ember</span></div>
+              <div style="height:28px; display:flex; align-items:center; gap:10px; padding:0 9px; border-radius:5px;"><span style="width:28px; height:14px; border-radius:3px; background:linear-gradient(90deg,#fdfdfd 50%,#2f63c4 50%); outline:1px solid #3a3e46;"></span><span style="flex:1;">Daylight</span></div>
+              <div style="height:28px; display:flex; align-items:center; gap:10px; padding:0 9px; border-radius:5px;"><span style="width:28px; height:14px; border-radius:3px; background:linear-gradient(90deg,#000000 50%,#ffffff 50%); outline:1px solid #3a3e46;"></span><span style="flex:1;">High contrast dark</span></div>
+              <div style="height:28px; display:flex; align-items:center; gap:10px; padding:0 9px; border-radius:5px;"><span style="width:28px; height:14px; border-radius:3px; background:linear-gradient(90deg,#ffffff 50%,#000000 50%); outline:1px solid #3a3e46;"></span><span style="flex:1;">High contrast light</span></div>
+              <div style="height:1px; margin:4px; background:#23262c;"></div>
+              <div style="height:28px; display:flex; align-items:center; gap:10px; padding:0 9px; border-radius:5px; color:#9a9fa9;"><span style="width:28px; text-align:center;">◐</span><span style="flex:1;">Follow system</span><span style="font-size:11.5px; color:#6b707a;">Paper / Graphite</span></div>
+            </div>
+            <div style="padding:8px 14px; border-top:1px solid #23262c; display:flex; gap:14px; font-size:11.5px; color:#6b707a;"><span>↑↓ preview</span><span>↵ apply</span><span>esc revert</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="1c" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">1c</span><span style="font-size:14px;">settings.json — invalid</span><span style="color:#6b707a;">Last valid settings stay in effect</span></div>
+        <div style="width:620px; height:420px; display:flex; flex-direction:column; background:#0e0f12; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="height:36px; flex:none; display:flex; border-bottom:1px solid #1d1f24; background:#0f1012;">
+            <div style="display:flex; align-items:center; gap:8px; padding:0 14px; background:#0e0f12; border-right:1px solid #1d1f24;"><span>settings.json</span><span style="width:6px; height:6px; border-radius:50%; background:#f08a8a;"></span></div>
+            <div style="display:flex; align-items:center; padding:0 14px; color:#6b707a; border-right:1px solid #1d1f24;">keybindings.json</div>
+          </div>
+          <div style="flex:none; display:flex; align-items:center; gap:10px; padding:8px 14px; background:rgba(240,138,138,.08); border-bottom:1px solid rgba(240,138,138,.25);">
+            <span style="color:#f08a8a; font-weight:500;">Not applied</span>
+            <span style="flex:1; color:#d7d9de;">Line 6: expected “,” after <span style="font-family:'Geist Mono',monospace; font-size:11.5px;">"terminal.position"</span>. Using settings from 10:42.</span>
+            <span style="color:#8ab4f8; cursor:pointer;">Go to error</span>
+          </div>
+          <div style="flex:1; padding:10px 0; font-family:'Geist Mono',monospace; font-size:12.5px; line-height:21px;">
+            <div style="display:flex;"><span style="width:44px; text-align:right; padding-right:14px; color:#4b5058;">1</span><span style="color:#8b909a;">{</span></div>
+            <div style="display:flex;"><span style="width:44px; text-align:right; padding-right:14px; color:#4b5058;">2</span><span>  <span style="color:#a6d189;">"theme"</span>: <span style="color:#a6d189;">"graphite"</span>,</span></div>
+            <div style="display:flex;"><span style="width:44px; text-align:right; padding-right:14px; color:#4b5058;">3</span><span>  <span style="color:#a6d189;">"editor.fontSize"</span>: <span style="color:#f2b482;">13</span>,</span></div>
+            <div style="display:flex;"><span style="width:44px; text-align:right; padding-right:14px; color:#4b5058;">4</span><span>  <span style="color:#a6d189;">"diff.layout"</span>: <span style="color:#a6d189;">"unified"</span>,</span></div>
+            <div style="display:flex;"><span style="width:44px; text-align:right; padding-right:14px; color:#4b5058;">5</span><span>  <span style="color:#a6d189;">"terminal.position"</span>: <span style="color:#a6d189;">"left"</span><span style="text-decoration:underline wavy #f08a8a; text-underline-offset:4px;"> </span></span></div>
+            <div style="display:flex; background:rgba(240,138,138,.07);"><span style="width:44px; text-align:right; padding-right:14px; color:#f08a8a;">6</span><span>  <span style="color:#a6d189; text-decoration:underline wavy #f08a8a; text-underline-offset:4px;">"agent.notify"</span>: <span style="color:#a6d189;">"whenUnfocused"</span></span></div>
+            <div style="display:flex;"><span style="width:44px; text-align:right; padding-right:14px; color:#4b5058;">7</span><span style="color:#8b909a;">}</span></div>
+            <div style="display:flex; padding:10px 0 0 58px;"><div style="max-width:360px; padding:8px 10px; background:#131417; border:1px solid #2c3038; border-radius:6px; font-family:'Geist',sans-serif; font-size:12px; color:#d7d9de; line-height:1.45;">Expected “,” or “}”. <span style="color:#9a9fa9;">Add a comma at the end of line 5.</span> <span style="color:#8ab4f8;">Fix</span></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="1d" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">1d</span><span style="font-size:14px;">Restored layout</span><span style="color:#6b707a;">Sessions never auto-start after reopen</span></div>
+        <div style="width:560px; height:420px; display:flex; flex-direction:column; background:#0b0c0e; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="height:36px; flex:none; display:flex; border-bottom:1px solid #1d1f24; background:#0f1012;">
+            <div style="display:flex; align-items:center; gap:8px; padding:0 12px; background:#0b0c0e; border-right:1px solid #1d1f24;"><span style="width:6px; height:6px; border-radius:50%; border:1px solid #6b707a;"></span><span>Claude · auth</span></div>
+            <div style="display:flex; align-items:center; gap:8px; padding:0 12px; color:#9a9fa9; border-right:1px solid #1d1f24;"><span style="width:6px; height:6px; border-radius:50%; border:1px solid #6b707a;"></span><span>Codex · tests</span></div>
+            <div style="display:flex; align-items:center; gap:8px; padding:0 12px; color:#9a9fa9;"><span style="width:6px; height:6px; border-radius:50%; border:1px solid #6b707a;"></span><span>Shell</span></div>
+          </div>
+          <div style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:16px; padding:32px; text-align:center;">
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div style="font-size:14px;">Claude · auth</div>
+              <div style="color:#9a9fa9; line-height:1.5; max-width:360px;">Stopped when the app closed yesterday at 18:12. The previous transcript is kept; the agent starts a fresh process.</div>
+            </div>
+            <div style="font-family:'Geist Mono',monospace; font-size:11.5px; color:#6b707a;">claude --continue · ~/code/acme-api</div>
+            <div style="display:flex; gap:8px;">
+              <div style="height:30px; display:flex; align-items:center; gap:10px; padding:0 14px; background:#d7d9de; color:#0b0c0e; border-radius:6px; font-weight:500;">Start<span style="font-family:'Geist Mono',monospace; font-size:11px; color:#4b5058;">↵</span></div>
+              <div style="height:30px; display:flex; align-items:center; padding:0 14px; border:1px solid #2c3038; border-radius:6px;">Start all 3</div>
+              <div style="height:30px; display:flex; align-items:center; padding:0 14px; color:#9a9fa9;">View transcript</div>
+            </div>
+          </div>
+          <div style="flex:none; padding:8px 14px; border-top:1px solid #1d1f24; color:#6b707a; font-size:11.5px;">Restore behavior: <span style="color:#d7d9de;">Ask</span> · change in settings → <span style="font-family:'Geist Mono',monospace;">"sessions.restore"</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SESSIONS ===== -->
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <div style="font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#6b707a;">Sessions</div>
+    <div style="display:flex; flex-wrap:wrap; gap:40px; align-items:flex-start;">
+
+      <div id="2a" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">2a</span><span style="font-size:14px;">Split terminal</span><span style="color:#6b707a;">⌘\ · drag tab to edge · focused pane has blue top rule</span></div>
+        <div style="width:900px; height:380px; display:flex; background:#0b0c0e; border:1px solid #23262c; border-radius:10px; overflow:hidden; font-family:'Geist Mono',monospace; font-size:12px; line-height:20px;">
+          <div style="flex:1; min-width:0; display:flex; flex-direction:column; border-right:1px solid #1d1f24;">
+            <div style="height:32px; flex:none; display:flex; align-items:center; gap:8px; padding:0 12px; border-top:2px solid #8ab4f8; border-bottom:1px solid #1d1f24; font-family:'Geist',sans-serif; font-size:12.5px;"><span style="width:6px; height:6px; border-radius:50%; background:#e8b04a;"></span><span>Claude · auth</span><span style="flex:1;"></span><span style="color:#6b707a;">×</span></div>
+            <div style="flex:1; padding:10px 14px; color:#b9bcc3;">
+              <div style="color:#6b707a;">⏺ Reading server/src/routes/user.ts</div>
+              <div style="color:#6b707a;">⏺ Editing server/src/lib/rateLimit.ts</div>
+              <div style="color:#8fd18f;">  + export const limiter = rateLimit(&#123; max: 30 &#125;)</div>
+              <div style="padding-top:8px;">Apply the limiter to /users and /auth?</div>
+              <div style="color:#e8b04a;">❯ 1. Yes  2. Only /users  3. No</div>
+            </div>
+          </div>
+          <div style="flex:1; min-width:0; display:flex; flex-direction:column;">
+            <div style="height:32px; flex:none; display:flex; align-items:center; gap:8px; padding:0 12px; border-top:2px solid transparent; border-bottom:1px solid #1d1f24; font-family:'Geist',sans-serif; font-size:12.5px; color:#9a9fa9;"><span style="width:6px; height:6px; border-radius:50%; background:#8fd18f;"></span><span>Shell</span><span style="flex:1;"></span><span style="color:#6b707a;">×</span></div>
+            <div style="flex:1; padding:10px 14px; color:#b9bcc3;">
+              <div><span style="color:#8ab4f8;">acme-api</span> <span style="color:#6b707a;">main*</span> ❯ npm test</div>
+              <div style="color:#6b707a;"> ✓ users.test.ts (12)</div>
+              <div style="color:#6b707a;"> ✓ rateLimit.test.ts (4)</div>
+              <div style="color:#8fd18f;"> Tests  16 passed</div>
+              <div><span style="color:#8ab4f8;">acme-api</span> <span style="color:#6b707a;">main*</span> ❯ <span style="background:#9a9fa9;">&nbsp;</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="2b" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">2b</span><span style="font-size:14px;">Rename session</span><span style="color:#6b707a;">Double-click tab or F2</span></div>
+        <div style="width:520px; height:120px; display:flex; flex-direction:column; background:#0b0c0e; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="height:36px; flex:none; display:flex; border-bottom:1px solid #1d1f24; background:#0f1012;">
+            <div style="display:flex; align-items:center; gap:8px; padding:0 10px; background:#0b0c0e; border-right:1px solid #1d1f24;"><span style="width:6px; height:6px; border-radius:50%; background:#e8b04a;"></span><div style="width:150px; height:22px; display:flex; align-items:center; padding:0 6px; border:1px solid #8ab4f8; border-radius:3px; background:#0e0f12;"><span style="background:rgba(138,180,248,.3);">rate-limit auth</span><span style="width:1px; height:14px; background:#d7d9de;"></span></div><span style="font-family:'Geist Mono',monospace; font-size:10px; padding:1px 5px; border-radius:3px; background:#1d1f24; color:#9a9fa9;">claude</span></div>
+            <div style="display:flex; align-items:center; gap:8px; padding:0 12px; color:#9a9fa9;"><span style="width:6px; height:6px; border-radius:50%; background:#8fd18f;"></span><span>Shell</span></div>
+          </div>
+          <div style="flex:1; display:flex; align-items:center; padding:0 14px; color:#6b707a; font-size:12px;">↵ save · esc cancel · empty name reverts to “Claude · 2”</div>
+        </div>
+      </div>
+
+      <div id="2c" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">2c</span><span style="font-size:14px;">Close running agent</span><span style="color:#6b707a;">Only when a process is busy</span></div>
+        <div style="width:520px; height:300px; display:flex; align-items:center; justify-content:center; background:rgba(5,5,6,.7); border:1px solid #23262c; border-radius:10px;">
+          <div style="width:400px; display:flex; flex-direction:column; gap:16px; padding:20px; background:#131417; border:1px solid #2c3038; border-radius:10px; box-shadow:0 18px 44px rgba(0,0,0,.5);">
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div style="font-size:14px; font-weight:500;">Stop “Claude · auth”?</div>
+              <div style="color:#9a9fa9; line-height:1.5;">It’s editing <span style="font-family:'Geist Mono',monospace; font-size:11.5px; color:#d7d9de;">rateLimit.ts</span>. Changes already written stay on disk; the transcript is kept for 7 days.</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; color:#9a9fa9;"><span style="width:14px; height:14px; border:1px solid #3a3e46; border-radius:3px;"></span>Don’t ask again for idle agents</div>
+            <div style="display:flex; justify-content:flex-end; gap:8px;">
+              <div style="height:30px; display:flex; align-items:center; padding:0 14px; border:1px solid #2c3038; border-radius:6px;">Cancel</div>
+              <div style="height:30px; display:flex; align-items:center; padding:0 14px; background:#f08a8a; color:#0b0c0e; border-radius:6px; font-weight:500;">Stop and close</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="2d" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">2d</span><span style="font-size:14px;">Exited session</span><span style="color:#6b707a;">Scrollback stays; tab dot goes hollow</span></div>
+        <div style="width:520px; height:300px; display:flex; flex-direction:column; background:#0b0c0e; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="height:36px; flex:none; display:flex; align-items:center; gap:8px; padding:0 12px; border-bottom:1px solid #1d1f24; background:#0f1012;"><span style="width:6px; height:6px; border-radius:50%; border:1px solid #f08a8a;"></span><span>Codex · tests</span><span style="font-family:'Geist Mono',monospace; font-size:10px; padding:1px 5px; border-radius:3px; background:rgba(240,138,138,.12); color:#f08a8a;">exit 1</span></div>
+          <div style="flex:1; padding:10px 14px; font-family:'Geist Mono',monospace; font-size:12px; line-height:20px; color:#6b707a;">
+            <div>▸ running vitest run</div>
+            <div style="color:#f08a8a;">  FAIL users.test.ts &gt; rejects after 30 requests</div>
+            <div>  Error: Rate limit store not initialised</div>
+            <div>✗ Giving up after 3 attempts.</div>
+          </div>
+          <div style="flex:none; display:flex; align-items:center; gap:10px; padding:10px 14px; border-top:1px solid #1d1f24; background:#0f1012;">
+            <span style="flex:1; color:#9a9fa9;">Process exited with code 1 · 14:06 · ran 3m 12s</span>
+            <div style="height:28px; display:flex; align-items:center; gap:8px; padding:0 12px; background:#d7d9de; color:#0b0c0e; border-radius:6px; font-weight:500;">Restart<span style="font-family:'Geist Mono',monospace; font-size:11px; color:#4b5058;">⌘R</span></div>
+            <div style="height:28px; display:flex; align-items:center; padding:0 12px; border:1px solid #2c3038; border-radius:6px;">Close</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="2e" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">2e</span><span style="font-size:14px;">Profile failed to start</span><span style="color:#6b707a;">Shows the exact command + stderr</span></div>
+        <div style="width:520px; height:300px; display:flex; flex-direction:column; background:#0b0c0e; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="height:36px; flex:none; display:flex; align-items:center; gap:8px; padding:0 12px; border-bottom:1px solid #1d1f24; background:#0f1012;"><span style="width:6px; height:6px; border-radius:50%; background:#f08a8a;"></span><span>Aider</span></div>
+          <div style="flex:1; display:flex; flex-direction:column; gap:14px; padding:22px;">
+            <div style="display:flex; flex-direction:column; gap:6px;"><div style="font-size:14px;">Couldn’t start Aider</div><div style="color:#9a9fa9;">The command wasn’t found on your PATH.</div></div>
+            <div style="display:flex; flex-direction:column; gap:4px; padding:10px 12px; background:#0e0f12; border:1px solid #1d1f24; border-radius:6px; font-family:'Geist Mono',monospace; font-size:11.5px; line-height:19px;">
+              <div><span style="color:#6b707a;">$</span> aider --model sonnet --no-auto-commits</div>
+              <div style="color:#f08a8a;">zsh: command not found: aider</div>
+              <div style="color:#6b707a;">cwd ~/code/acme-api · PATH from login shell</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <div style="height:28px; display:flex; align-items:center; padding:0 12px; background:#d7d9de; color:#0b0c0e; border-radius:6px; font-weight:500;">Edit profile</div>
+              <div style="height:28px; display:flex; align-items:center; padding:0 12px; border:1px solid #2c3038; border-radius:6px;">Retry</div>
+              <div style="height:28px; display:flex; align-items:center; padding:0 12px; color:#9a9fa9;">Copy command</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="2f" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">2f</span><span style="font-size:14px;">OS notification</span><span style="color:#6b707a;">Only when the app is unfocused · click focuses the session</span></div>
+        <div style="width:520px; height:200px; display:flex; flex-direction:column; align-items:flex-end; gap:10px; padding:18px; background:#2a2d33; border:1px solid #23262c; border-radius:10px;">
+          <div style="width:340px; display:flex; gap:10px; padding:12px; background:rgba(40,42,48,.92); border:1px solid rgba(255,255,255,.08); border-radius:14px; box-shadow:0 10px 28px rgba(0,0,0,.4);">
+            <div style="width:32px; height:32px; flex:none; border-radius:8px; background:#0e0f12; border:1px solid #3a3e46; display:flex; align-items:center; justify-content:center; font-family:'Geist Mono',monospace; font-size:12px; color:#e8b04a;">❯</div>
+            <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:2px;">
+              <div style="display:flex; justify-content:space-between;"><span style="font-weight:600; font-size:12.5px;">Claude · auth needs input</span><span style="font-size:11px; color:#9a9fa9;">now</span></div>
+              <div style="color:#c9ccd2; font-size:12px;">acme-api · “Apply the limiter to /users and /auth?”</div>
+            </div>
+          </div>
+          <div style="width:340px; display:flex; gap:10px; padding:12px; background:rgba(40,42,48,.92); border:1px solid rgba(255,255,255,.08); border-radius:14px;">
+            <div style="width:32px; height:32px; flex:none; border-radius:8px; background:#0e0f12; border:1px solid #3a3e46; display:flex; align-items:center; justify-content:center; font-family:'Geist Mono',monospace; font-size:12px; color:#8fd18f;">✓</div>
+            <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:2px;">
+              <div style="display:flex; justify-content:space-between;"><span style="font-weight:600; font-size:12.5px;">Codex · tests finished</span><span style="font-size:11px; color:#9a9fa9;">2m</span></div>
+              <div style="color:#c9ccd2; font-size:12px;">4 files changed · +62 −18</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== CHANGES & GIT ===== -->
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <div style="font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#6b707a;">Changes & git</div>
+    <div style="display:flex; flex-wrap:wrap; gap:40px; align-items:flex-start;">
+
+      <div id="3a" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">3a</span><span style="font-size:14px;">Since-session picker + reset baseline</span></div>
+        <div style="width:300px; height:440px; position:relative; display:flex; flex-direction:column; background:#0f1012; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="padding:10px; border-bottom:1px solid #1d1f24;"><div style="height:28px; display:flex; align-items:center; justify-content:space-between; padding:0 10px; border:1px solid #8ab4f8; border-radius:6px;"><span>Since <span style="color:#e8b04a;">Claude · auth</span> started</span><span style="color:#6b707a; font-size:9px;">▾</span></div></div>
+          <div style="position:absolute; left:10px; right:10px; top:44px; padding:5px; background:#131417; border:1px solid #2c3038; border-radius:8px; box-shadow:0 14px 36px rgba(0,0,0,.55); z-index:2;">
+            <div style="height:30px; display:flex; align-items:center; gap:8px; padding:0 8px; border-radius:5px; background:#1d2129;"><span style="width:6px; height:6px; border-radius:50%; background:#e8b04a;"></span><span style="flex:1;">Claude · auth</span><span style="font-size:11px; color:#6b707a;">13:51 · 3 files</span></div>
+            <div style="height:30px; display:flex; align-items:center; gap:8px; padding:0 8px; border-radius:5px;"><span style="width:6px; height:6px; border-radius:50%; border:1px solid #f08a8a;"></span><span style="flex:1;">Codex · tests</span><span style="font-size:11px; color:#6b707a;">14:02 · 2 files</span></div>
+            <div style="height:30px; display:flex; align-items:center; gap:8px; padding:0 8px; border-radius:5px;"><span style="width:6px;"></span><span style="flex:1;">Last commit</span><span style="font-family:'Geist Mono',monospace; font-size:11px; color:#6b707a;">a41c9e2</span></div>
+            <div style="height:1px; margin:4px; background:#23262c;"></div>
+            <div style="height:30px; display:flex; align-items:center; gap:8px; padding:0 8px; border-radius:5px;"><span style="width:6px;"></span><span style="flex:1;">Reset baseline to now</span><span style="font-size:11px; color:#6b707a;">clears this list</span></div>
+          </div>
+          <div style="flex:1; padding:150px 10px 0; display:flex; flex-direction:column; gap:2px; opacity:.4;">
+            <div style="height:24px; display:flex; align-items:center; gap:8px;"><span style="flex:1;">rateLimit.ts</span><span style="font-family:'Geist Mono',monospace; font-size:11px; color:#8fd18f;">+24</span></div>
+            <div style="height:24px; display:flex; align-items:center; gap:8px;"><span style="flex:1;">user.ts</span><span style="font-family:'Geist Mono',monospace; font-size:11px; color:#9a9fa9;">+6 −2</span></div>
+          </div>
+          <div style="flex:none; display:flex; align-items:center; gap:8px; padding:10px; border-top:1px solid #1d1f24; background:#131417;">
+            <span style="flex:1; color:#9a9fa9; font-size:12px;">Baseline reset · 3 files hidden</span><span style="color:#e8b04a;">Undo</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="3b" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">3b</span><span style="font-size:14px;">Not a git repo</span><span style="color:#6b707a;">Session changes work from a snapshot</span></div>
+        <div style="width:300px; height:440px; display:flex; flex-direction:column; background:#0f1012; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="height:38px; flex:none; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid #1d1f24;"><span style="padding:3px 9px; color:#6b707a;">Files</span><span style="padding:3px 9px; border-radius:5px; background:#1d1f24;">Changes</span><span style="padding:3px 9px; color:#6b707a;">Git</span></div>
+          <div style="padding:10px; display:flex; flex-direction:column; gap:6px; border-bottom:1px solid #1d1f24;">
+            <div style="color:#9a9fa9; font-size:12px; line-height:1.45;">No git here. Changes are compared to a snapshot taken when <span style="color:#d7d9de;">Claude · infra</span> started (412 files, 3.1 MB).</div>
+          </div>
+          <div style="flex:1; padding:6px 0; display:flex; flex-direction:column;">
+            <div style="height:26px; display:flex; align-items:center; gap:8px; padding:0 10px;"><span style="font-family:'Geist Mono',monospace; font-size:10.5px; color:#e2c07a;">M</span><span style="flex:1;">main.tf</span><span style="font-family:'Geist Mono',monospace; font-size:11px; color:#9a9fa9;">+8 −3</span></div>
+            <div style="height:26px; display:flex; align-items:center; gap:8px; padding:0 10px;"><span style="font-family:'Geist Mono',monospace; font-size:10.5px; color:#8fd18f;">A</span><span style="flex:1;">modules/cdn.tf</span><span style="font-family:'Geist Mono',monospace; font-size:11px; color:#8fd18f;">+41</span></div>
+          </div>
+          <div style="flex:none; padding:10px; display:flex; flex-direction:column; gap:8px; border-top:1px solid #1d1f24;">
+            <div style="color:#6b707a; font-size:11.5px;">No history between sessions, no revert.</div>
+            <div style="height:28px; display:flex; align-items:center; justify-content:center; border:1px solid #2c3038; border-radius:6px;">Initialize repository</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="3c" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">3c</span><span style="font-size:14px;">Git panel — initialize</span></div>
+        <div style="width:300px; height:440px; display:flex; flex-direction:column; background:#0f1012; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="height:38px; flex:none; display:flex; align-items:center; gap:4px; padding:0 8px; border-bottom:1px solid #1d1f24;"><span style="padding:3px 9px; color:#6b707a;">Files</span><span style="padding:3px 9px; color:#6b707a;">Changes</span><span style="padding:3px 9px; border-radius:5px; background:#1d1f24;">Git</span></div>
+          <div style="flex:1; display:flex; flex-direction:column; gap:14px; padding:22px 16px;">
+            <div style="display:flex; flex-direction:column; gap:6px;"><div style="font-size:13.5px;">No repository</div><div style="color:#9a9fa9; line-height:1.5;">Initialize to get history, branch status and revert for agent edits.</div></div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div style="display:flex; align-items:center; gap:8px; color:#9a9fa9;"><span style="width:14px; height:14px; border-radius:3px; background:#8ab4f8; color:#0b0c0e; font-size:10px; display:flex; align-items:center; justify-content:center;">✓</span>Add .gitignore for Terraform</div>
+              <div style="display:flex; align-items:center; gap:8px; color:#9a9fa9;"><span style="width:14px; height:14px; border-radius:3px; background:#8ab4f8; color:#0b0c0e; font-size:10px; display:flex; align-items:center; justify-content:center;">✓</span>Initial commit of current files</div>
+              <div style="display:flex; align-items:center; gap:8px; color:#9a9fa9;"><span style="width:14px; height:14px; border-radius:3px; border:1px solid #3a3e46;"></span>Branch name <span style="font-family:'Geist Mono',monospace; font-size:11.5px; color:#d7d9de;">main</span></div>
+            </div>
+            <div style="height:30px; display:flex; align-items:center; justify-content:center; background:#d7d9de; color:#0b0c0e; border-radius:6px; font-weight:500;">Initialize repository</div>
+            <div style="font-family:'Geist Mono',monospace; font-size:11px; color:#6b707a;">git init -b main &amp;&amp; git add -A &amp;&amp; git commit</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== DIFF ===== -->
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <div style="font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#6b707a;">Diff viewer</div>
+    <div style="display:flex; flex-wrap:wrap; gap:40px; align-items:flex-start;">
+
+      <div id="4a" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">4a</span><span style="font-size:14px;">Word-level highlights</span><span style="color:#6b707a;">Changed spans darker than line tint</span></div>
+        <div style="width:620px; padding:8px 0; background:#0e0f12; border:1px solid #23262c; border-radius:10px; font-family:'Geist Mono',monospace; font-size:12.5px; line-height:21px;">
+          <div style="display:flex;"><span style="width:36px; text-align:right; color:#4b5058;">41</span><span style="width:36px; text-align:right; color:#4b5058;"></span><span style="width:24px; text-align:center;"></span><span><span style="color:#c49cf2;">export const</span> limiter = <span style="color:#8ab4f8;">rateLimit</span>(&#123;</span></div>
+          <div style="display:flex; background:rgba(235,100,100,0.10);"><span style="width:36px; text-align:right; color:#4b5058;">42</span><span style="width:36px;"></span><span style="width:24px; text-align:center; color:#f08a8a;">−</span><span>  windowMs: <span style="background:rgba(235,100,100,.35); border-radius:2px; color:#f2b482;">60_000</span>,</span></div>
+          <div style="display:flex; background:rgba(235,100,100,0.10);"><span style="width:36px; text-align:right; color:#4b5058;">43</span><span style="width:36px;"></span><span style="width:24px; text-align:center; color:#f08a8a;">−</span><span>  max: <span style="background:rgba(235,100,100,.35); border-radius:2px; color:#f2b482;">100</span>,</span></div>
+          <div style="display:flex; background:rgba(110,190,120,0.10);"><span style="width:36px;"></span><span style="width:36px; text-align:right; color:#4b5058;">42</span><span style="width:24px; text-align:center; color:#8fd18f;">+</span><span>  windowMs: <span style="background:rgba(110,190,120,.32); border-radius:2px; color:#f2b482;">15 * 60_000</span>,</span></div>
+          <div style="display:flex; background:rgba(110,190,120,0.10);"><span style="width:36px;"></span><span style="width:36px; text-align:right; color:#4b5058;">43</span><span style="width:24px; text-align:center; color:#8fd18f;">+</span><span>  max: <span style="background:rgba(110,190,120,.32); border-radius:2px; color:#f2b482;">30</span>,</span></div>
+          <div style="display:flex; background:rgba(110,190,120,0.10);"><span style="width:36px;"></span><span style="width:36px; text-align:right; color:#4b5058;">44</span><span style="width:24px; text-align:center; color:#8fd18f;">+</span><span>  <span style="background:rgba(110,190,120,.32); border-radius:2px;">keyBy: (req) =&gt; req.ip,</span></span></div>
+          <div style="display:flex;"><span style="width:36px; text-align:right; color:#4b5058;">44</span><span style="width:36px; text-align:right; color:#4b5058;">45</span><span style="width:24px;"></span><span style="color:#8b909a;">&#125;);</span></div>
+        </div>
+      </div>
+
+      <div id="4b" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">4b</span><span style="font-size:14px;">Binary & large diffs</span></div>
+        <div style="width:520px; display:flex; flex-direction:column; gap:14px;">
+          <div style="display:flex; flex-direction:column; background:#0e0f12; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+            <div style="height:36px; display:flex; align-items:center; gap:8px; padding:0 14px; border-bottom:1px solid #1d1f24;"><span style="color:#6b707a;">web/public/</span><span>og-image.png</span><span style="font-family:'Geist Mono',monospace; font-size:10.5px; color:#e2c07a;">M</span></div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:1px; background:#1d1f24;">
+              <div style="display:flex; flex-direction:column; gap:8px; padding:14px; background:#0e0f12;"><div style="height:90px; border-radius:4px; background:repeating-linear-gradient(45deg,#16181c 0 8px,#121317 8px 16px); display:flex; align-items:center; justify-content:center; color:#6b707a; font-size:11.5px;">before</div><span style="font-family:'Geist Mono',monospace; font-size:11px; color:#6b707a;">1200×630 · 184 KB</span></div>
+              <div style="display:flex; flex-direction:column; gap:8px; padding:14px; background:#0e0f12;"><div style="height:90px; border-radius:4px; background:repeating-linear-gradient(45deg,#16181c 0 8px,#121317 8px 16px); display:flex; align-items:center; justify-content:center; color:#6b707a; font-size:11.5px;">after</div><span style="font-family:'Geist Mono',monospace; font-size:11px; color:#9a9fa9;">1200×630 · 96 KB <span style="color:#8fd18f;">−48%</span></span></div>
+            </div>
+            <div style="padding:8px 14px; color:#6b707a; font-size:11.5px;">Binary files can’t be sent as hunks — send path or revert whole file.</div>
+          </div>
+          <div style="display:flex; flex-direction:column; background:#0e0f12; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+            <div style="height:36px; display:flex; align-items:center; gap:8px; padding:0 14px; border-bottom:1px solid #1d1f24;"><span>package-lock.json</span><span style="font-family:'Geist Mono',monospace; font-size:11px; color:#8fd18f;">+2,184</span><span style="font-family:'Geist Mono',monospace; font-size:11px; color:#f08a8a;">−1,907</span></div>
+            <div style="display:flex; flex-direction:column; align-items:flex-start; gap:10px; padding:16px 14px;">
+              <div style="color:#9a9fa9;">Large diff collapsed · 4,091 lines in 212 hunks. Generated file.</div>
+              <div style="display:flex; gap:8px;"><div style="height:28px; display:flex; align-items:center; padding:0 12px; border:1px solid #2c3038; border-radius:6px;">Load first 500 lines</div><div style="height:28px; display:flex; align-items:center; padding:0 12px; color:#9a9fa9;">Load all</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="4c" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">4c</span><span style="font-size:14px;">Send hunk with a note</span><span style="color:#6b707a;">⇧A on a hunk · plain A sends without note</span></div>
+        <div style="width:620px; display:flex; flex-direction:column; background:#0e0f12; border:1px solid #8ab4f8; border-radius:10px; overflow:hidden; font-family:'Geist Mono',monospace; font-size:12.5px; line-height:21px;">
+          <div style="padding:4px 0;">
+            <div style="display:flex; background:rgba(110,190,120,0.10);"><span style="width:44px; text-align:right; color:#4b5058;">42</span><span style="width:24px; text-align:center; color:#8fd18f;">+</span><span>  windowMs: <span style="color:#f2b482;">15 * 60_000</span>,</span></div>
+            <div style="display:flex; background:rgba(110,190,120,0.10);"><span style="width:44px; text-align:right; color:#4b5058;">43</span><span style="width:24px; text-align:center; color:#8fd18f;">+</span><span>  max: <span style="color:#f2b482;">30</span>,</span></div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px; padding:10px 12px; border-top:1px solid #1d1f24; background:#0f1012; font-family:'Geist',sans-serif;">
+            <div style="display:flex; align-items:center; gap:8px; font-size:11.5px; color:#9a9fa9;"><span>To</span><span style="padding:1px 7px; border:1px solid #2c3038; border-radius:4px; color:#e8b04a;">Claude · auth ▾</span><span style="font-family:'Geist Mono',monospace;">server/src/lib/rateLimit.ts:42-43</span></div>
+            <div style="min-height:52px; padding:8px 10px; background:#0b0c0e; border:1px solid #2c3038; border-radius:6px; color:#d7d9de;">30 per 15 min is too tight for the dashboard poller — use 120 and exempt /health<span style="display:inline-block; width:1px; height:14px; background:#8ab4f8; vertical-align:middle;"></span></div>
+            <div style="display:flex; justify-content:flex-end; align-items:center; gap:10px; font-size:11.5px; color:#6b707a;"><span>esc cancel</span><div style="height:26px; display:flex; align-items:center; gap:8px; padding:0 12px; background:#d7d9de; color:#0b0c0e; border-radius:6px; font-size:12.5px; font-weight:500;">Send<span style="font-family:'Geist Mono',monospace; font-size:11px; color:#4b5058;">⌘↵</span></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="4d" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">4d</span><span style="font-size:14px;">Conflict compare</span><span style="color:#6b707a;">Your unsaved edits vs. agent’s version on disk</span></div>
+        <div style="width:900px; display:flex; flex-direction:column; background:#0e0f12; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="display:flex; align-items:center; gap:10px; padding:8px 14px; background:rgba(232,176,74,.08); border-bottom:1px solid rgba(232,176,74,.25);">
+            <span style="color:#e8b04a; font-weight:500;">user.ts changed on disk</span><span style="flex:1; color:#9a9fa9;">Claude · auth wrote it 40s ago while you had unsaved edits.</span>
+            <div style="height:26px; display:flex; align-items:center; padding:0 10px; background:#d7d9de; color:#0b0c0e; border-radius:5px; font-weight:500;">Keep mine</div>
+            <div style="height:26px; display:flex; align-items:center; padding:0 10px; border:1px solid #2c3038; border-radius:5px;">Take disk</div>
+            <div style="height:26px; display:flex; align-items:center; padding:0 10px; color:#9a9fa9;">Merge per hunk</div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; font-family:'Geist Mono',monospace; font-size:12.5px; line-height:21px;">
+            <div style="border-right:1px solid #1d1f24;">
+              <div style="height:28px; display:flex; align-items:center; padding:0 14px; font-family:'Geist',sans-serif; font-size:11.5px; color:#8ab4f8; border-bottom:1px solid #1d1f24;">Your edits · unsaved</div>
+              <div style="padding:6px 0;">
+                <div style="display:flex;"><span style="width:40px; text-align:right; padding-right:12px; color:#4b5058;">18</span><span><span style="color:#c49cf2;">const</span> row = <span style="color:#c49cf2;">await</span> db.users.<span style="color:#8ab4f8;">find</span>(id);</span></div>
+                <div style="display:flex; background:rgba(138,180,248,.10);"><span style="width:40px; text-align:right; padding-right:12px; color:#4b5058;">19</span><span><span style="color:#c49cf2;">if</span> (!row) <span style="color:#c49cf2;">return</span> res.<span style="color:#8ab4f8;">status</span>(<span style="color:#f2b482;">404</span>).<span style="color:#8ab4f8;">end</span>();</span></div>
+                <div style="display:flex;"><span style="width:40px; text-align:right; padding-right:12px; color:#4b5058;">20</span><span>res.<span style="color:#8ab4f8;">json</span>(row);</span></div>
+              </div>
+            </div>
+            <div>
+              <div style="height:28px; display:flex; align-items:center; padding:0 14px; font-family:'Geist',sans-serif; font-size:11.5px; color:#e8b04a; border-bottom:1px solid #1d1f24;">On disk · Claude · auth</div>
+              <div style="padding:6px 0;">
+                <div style="display:flex;"><span style="width:40px; text-align:right; padding-right:12px; color:#4b5058;">18</span><span><span style="color:#c49cf2;">const</span> row = <span style="color:#c49cf2;">await</span> db.users.<span style="color:#8ab4f8;">find</span>(id);</span></div>
+                <div style="display:flex; background:rgba(232,176,74,.10);"><span style="width:40px; text-align:right; padding-right:12px; color:#4b5058;">19</span><span><span style="color:#c49cf2;">if</span> (!row) <span style="color:#c49cf2;">throw new</span> <span style="color:#8ab4f8;">NotFound</span>(<span style="color:#a6d189;">"user"</span>);</span></div>
+                <div style="display:flex;"><span style="width:40px; text-align:right; padding-right:12px; color:#4b5058;">20</span><span>res.<span style="color:#8ab4f8;">json</span>(row);</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== EDITOR ===== -->
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <div style="font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#6b707a;">Editor</div>
+    <div style="display:flex; flex-wrap:wrap; gap:40px; align-items:flex-start;">
+
+      <div id="5a" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">5a</span><span style="font-size:14px;">Multi-cursor</span><span style="color:#6b707a;">⌥click / ⌘D next match · status bar shows count</span></div>
+        <div style="width:560px; display:flex; flex-direction:column; background:#0e0f12; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="padding:8px 0; font-family:'Geist Mono',monospace; font-size:12.5px; line-height:21px;">
+            <div style="display:flex;"><span style="width:44px; text-align:right; padding-right:14px; color:#4b5058;">7</span><span><span style="color:#c49cf2;">const</span> <span style="background:rgba(138,180,248,.28);">limit</span><span style="display:inline-block; width:2px; height:15px; background:#8ab4f8; vertical-align:middle;"></span> = <span style="color:#f2b482;">30</span>;</span></div>
+            <div style="display:flex;"><span style="width:44px; text-align:right; padding-right:14px; color:#4b5058;">8</span><span><span style="color:#c49cf2;">if</span> (count &gt; <span style="background:rgba(138,180,248,.28);">limit</span><span style="display:inline-block; width:2px; height:15px; background:#8ab4f8; vertical-align:middle;"></span>) <span style="color:#c49cf2;">return</span> <span style="color:#8ab4f8;">reject</span>();</span></div>
+            <div style="display:flex;"><span style="width:44px; text-align:right; padding-right:14px; color:#4b5058;">9</span><span>log(<span style="color:#a6d189;">`limit`</span>, <span style="background:rgba(138,180,248,.28);">limit</span><span style="display:inline-block; width:2px; height:15px; background:#8ab4f8; vertical-align:middle;"></span>);</span></div>
+          </div>
+          <div style="height:26px; display:flex; align-items:center; justify-content:flex-end; gap:14px; padding:0 12px; border-top:1px solid #1d1f24; background:#0b0c0e; font-size:11.5px; color:#9a9fa9;"><span style="color:#8ab4f8;">3 cursors</span><span>Ln 9, Col 20</span><span>esc single cursor</span></div>
+        </div>
+      </div>
+
+      <div id="5b" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">5b</span><span style="font-size:14px;">Deleted-file tab</span><span style="color:#6b707a;">Agent removed the file while open</span></div>
+        <div style="width:560px; display:flex; flex-direction:column; background:#0e0f12; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="height:36px; display:flex; border-bottom:1px solid #1d1f24; background:#0f1012;"><div style="display:flex; align-items:center; gap:8px; padding:0 14px; background:#0e0f12; border-right:1px solid #1d1f24;"><span style="color:#f08a8a; text-decoration:line-through;">legacyAuth.ts</span><span style="font-size:11px; color:#f08a8a;">deleted</span><span style="color:#6b707a;">×</span></div></div>
+          <div style="display:flex; align-items:center; gap:10px; padding:8px 14px; background:rgba(240,138,138,.08); border-bottom:1px solid rgba(240,138,138,.25);"><span style="flex:1; color:#d7d9de;">Deleted by <span style="color:#e8b04a;">Claude · auth</span>. Showing last known contents — read-only.</span><span style="color:#8ab4f8;">Restore</span><span style="color:#9a9fa9;">Close</span></div>
+          <div style="padding:8px 0; font-family:'Geist Mono',monospace; font-size:12.5px; line-height:21px; opacity:.55;">
+            <div style="display:flex;"><span style="width:44px; text-align:right; padding-right:14px; color:#4b5058;">1</span><span><span style="color:#c49cf2;">import</span> &#123; sign &#125; <span style="color:#c49cf2;">from</span> <span style="color:#a6d189;">"jsonwebtoken"</span>;</span></div>
+            <div style="display:flex;"><span style="width:44px; text-align:right; padding-right:14px; color:#4b5058;">2</span><span><span style="color:#c49cf2;">export function</span> <span style="color:#8ab4f8;">issue</span>(uid: <span style="color:#7fd4c8;">string</span>) &#123;</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="5c" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">5c</span><span style="font-size:14px;">File notices</span><span style="color:#6b707a;">Large · binary · non-UTF-8</span></div>
+        <div style="width:560px; display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; align-items:center; gap:12px; padding:12px 14px; background:#0e0f12; border:1px solid #23262c; border-radius:10px;"><div style="flex:1; display:flex; flex-direction:column; gap:3px;"><span>access.log is 48 MB</span><span style="color:#9a9fa9; font-size:12px;">Opened without highlighting, folding or search-as-you-type.</span></div><span style="color:#8ab4f8;">Open anyway</span></div>
+          <div style="display:flex; align-items:center; gap:12px; padding:12px 14px; background:#0e0f12; border:1px solid #23262c; border-radius:10px;"><div style="flex:1; display:flex; flex-direction:column; gap:3px;"><span>fonts/Geist.woff2 is binary</span><span style="color:#9a9fa9; font-size:12px;">96 KB · font/woff2</span></div><span style="color:#8ab4f8;">Reveal in Finder</span></div>
+          <div style="display:flex; align-items:center; gap:12px; padding:12px 14px; background:#0e0f12; border:1px solid #23262c; border-radius:10px;"><div style="flex:1; display:flex; flex-direction:column; gap:3px;"><span>legacy.csv · Windows-1252 <span style="font-size:11px; padding:1px 6px; border:1px solid #2c3038; border-radius:4px; color:#9a9fa9;">read-only</span></span><span style="color:#9a9fa9; font-size:12px;">Saving would re-encode the file. Convert to UTF-8 to edit.</span></div><span style="color:#8ab4f8;">Convert…</span></div>
+        </div>
+      </div>
+
+      <div id="5d" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">5d</span><span style="font-size:14px;">Tab limit</span><span style="color:#6b707a;">12 tabs · oldest clean tab closes, pinned &amp; dirty never</span></div>
+        <div style="width:900px; display:flex; flex-direction:column; background:#0e0f12; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="height:36px; display:flex; border-bottom:1px solid #1d1f24; background:#0f1012; font-size:12.5px;">
+            <div style="display:flex; align-items:center; gap:6px; padding:0 10px; color:#9a9fa9; border-right:1px solid #1d1f24;"><span style="width:5px; height:5px; background:#9a9fa9; transform:rotate(45deg);"></span>user.ts</div>
+            <div style="display:flex; align-items:center; gap:6px; padding:0 10px; color:#9a9fa9; border-right:1px solid #1d1f24;">rateLimit.ts<span style="width:6px; height:6px; border-radius:50%; background:#d7d9de;"></span></div>
+            <div style="display:flex; align-items:center; padding:0 10px; color:#9a9fa9; border-right:1px solid #1d1f24;">index.ts</div>
+            <div style="display:flex; align-items:center; padding:0 10px; color:#9a9fa9; border-right:1px solid #1d1f24;">health.ts</div>
+            <div style="display:flex; align-items:center; padding:0 10px; color:#9a9fa9; border-right:1px solid #1d1f24;">users.ts</div>
+            <div style="display:flex; align-items:center; padding:0 10px; color:#9a9fa9; border-right:1px solid #1d1f24;">App.tsx</div>
+            <div style="display:flex; align-items:center; padding:0 10px; background:#0e0f12; border-right:1px solid #1d1f24;">README.md</div>
+            <div style="flex:1;"></div>
+            <div style="display:flex; align-items:center; padding:0 12px; color:#9a9fa9; border-left:1px solid #1d1f24;">+5 ▾</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; padding:10px 14px;"><span style="flex:1; color:#9a9fa9;">Closed <span style="color:#d7d9de;">db/index.ts</span> to stay under 12 tabs.</span><span style="color:#e8b04a;">Reopen</span><span style="color:#8ab4f8;">Change limit</span></div>
+        </div>
+      </div>
+
+      <div id="5e" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">5e</span><span style="font-size:14px;">Drag file into terminal</span><span style="color:#6b707a;">Drops a quoted relative path · ⌥ drops contents</span></div>
+        <div style="width:560px; height:260px; position:relative; display:flex; flex-direction:column; background:#0b0c0e; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="flex:1; padding:12px 14px; font-family:'Geist Mono',monospace; font-size:12px; line-height:20px; color:#6b707a;"><div>⏺ Ready.</div></div>
+          <div style="position:absolute; inset:10px 10px 56px; border:1.5px dashed #8ab4f8; border-radius:8px; background:rgba(138,180,248,.06); display:flex; align-items:center; justify-content:center; flex-direction:column; gap:4px;"><span style="color:#d7d9de;">Drop to insert path</span><span style="font-family:'Geist Mono',monospace; font-size:11.5px; color:#8ab4f8;">"server/src/routes/user.ts"</span><span style="font-size:11.5px; color:#6b707a;">hold ⌥ to insert file contents (24 lines)</span></div>
+          <div style="position:absolute; left:360px; top:168px; display:flex; align-items:center; gap:6px; padding:4px 9px; background:#1d2129; border:1px solid #3a3e46; border-radius:5px; box-shadow:0 8px 20px rgba(0,0,0,.4);">user.ts</div>
+          <div style="height:46px; flex:none; display:flex; align-items:center; padding:0 14px; border-top:1px solid #1d1f24; background:#0f1012; color:#6b707a;">Message Claude · auth…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== EDGE ===== -->
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <div style="font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:#6b707a;">Edge states</div>
+    <div style="display:flex; flex-wrap:wrap; gap:40px; align-items:flex-start;">
+
+      <div id="6a" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">6a</span><span style="font-size:14px;">Missing executables</span><span style="color:#6b707a;">Status bar + Git panel</span></div>
+        <div style="width:560px; display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; flex-direction:column; gap:12px; padding:16px; background:#0f1012; border:1px solid #23262c; border-radius:10px;">
+            <div style="display:flex; flex-direction:column; gap:4px;"><span style="font-size:13.5px;">git not found</span><span style="color:#9a9fa9; line-height:1.5;">Changes, Git and revert are off. Files and sessions still work.</span></div>
+            <div style="display:flex; gap:8px;"><div style="height:28px; display:flex; align-items:center; padding:0 12px; background:#d7d9de; color:#0b0c0e; border-radius:6px; font-weight:500;">Install Command Line Tools</div><div style="height:28px; display:flex; align-items:center; padding:0 12px; border:1px solid #2c3038; border-radius:6px;">Set git path…</div></div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px; padding:16px; background:#0f1012; border:1px solid #23262c; border-radius:10px;">
+            <div style="display:flex; flex-direction:column; gap:4px;"><span style="font-size:13.5px;">claude not found</span><span style="color:#9a9fa9; line-height:1.5;">The Claude Code profile is disabled until the command resolves.</span></div>
+            <div style="padding:8px 10px; background:#0b0c0e; border:1px solid #1d1f24; border-radius:6px; font-family:'Geist Mono',monospace; font-size:11.5px; color:#9a9fa9;">npm install -g @anthropic-ai/claude-code</div>
+            <div style="display:flex; gap:8px;"><div style="height:28px; display:flex; align-items:center; padding:0 12px; border:1px solid #2c3038; border-radius:6px;">Copy</div><div style="height:28px; display:flex; align-items:center; padding:0 12px; border:1px solid #2c3038; border-radius:6px;">Set path…</div><div style="height:28px; display:flex; align-items:center; padding:0 12px; color:#9a9fa9;">Check again</div></div>
+          </div>
+          <div style="height:26px; display:flex; align-items:center; gap:14px; padding:0 12px; background:#0b0c0e; border:1px solid #23262c; border-radius:6px; font-size:11.5px; color:#9a9fa9;"><span style="color:#f08a8a;">● git missing</span><span>main —</span><span style="flex:1;"></span><span>UTF-8</span></div>
+        </div>
+      </div>
+
+      <div id="6b" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">6b</span><span style="font-size:14px;">Empty project</span></div>
+        <div style="width:300px; height:400px; display:flex; flex-direction:column; background:#0f1012; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="height:32px; flex:none; display:flex; align-items:center; padding:0 12px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:#6b707a;">new-tool</div>
+          <div style="flex:1; display:flex; flex-direction:column; gap:12px; padding:28px 16px;">
+            <div style="color:#9a9fa9; line-height:1.5;">This folder is empty.</div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div style="height:30px; display:flex; align-items:center; padding:0 10px; border:1px solid #2c3038; border-radius:6px;">New file</div>
+              <div style="height:30px; display:flex; align-items:center; padding:0 10px; border:1px solid #2c3038; border-radius:6px;">Ask an agent to scaffold…</div>
+              <div style="height:30px; display:flex; align-items:center; padding:0 10px; color:#9a9fa9;">Initialize repository</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="6c" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;"><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:2px 7px; border-radius:4px; background:#e8b04a; color:#0b0c0e;">6c</span><span style="font-size:14px;">No matches · undo failed</span></div>
+        <div style="width:300px; height:400px; position:relative; display:flex; flex-direction:column; background:#0f1012; border:1px solid #23262c; border-radius:10px; overflow:hidden;">
+          <div style="padding:10px; display:flex; flex-direction:column; gap:8px; border-bottom:1px solid #1d1f24;">
+            <div style="height:30px; display:flex; align-items:center; gap:2px; padding:0 3px 0 9px; background:#0b0c0e; border:1px solid #2c3038; border-radius:6px;"><span style="flex:1;">limiterStore</span><span style="padding:2px 6px; border-radius:4px; background:#1c2330; color:#8ab4f8; font-family:'Geist Mono',monospace; font-size:11px;">Aa</span></div>
+            <div style="display:flex; align-items:center; gap:6px; font-size:11.5px; color:#9a9fa9;"><span style="color:#6b707a;">in</span><span style="font-family:'Geist Mono',monospace; font-size:11px; padding:1px 6px; border:1px solid #2c3038; border-radius:4px;">server/src/lib/</span></div>
+          </div>
+          <div style="flex:1; display:flex; flex-direction:column; gap:8px; padding:20px 14px;">
+            <div>No results in server/src/lib/</div>
+            <div style="display:flex; flex-direction:column; gap:4px; font-size:12px;"><span style="color:#8ab4f8;">Search whole project</span><span style="color:#8ab4f8;">Turn off match case</span><span style="color:#6b707a;">1 file skipped by .gitignore · include</span></div>
+          </div>
+          <div style="position:absolute; left:10px; right:10px; bottom:10px; display:flex; flex-direction:column; gap:3px; padding:10px 12px; background:#131417; border:1px solid rgba(240,138,138,.4); border-radius:8px;">
+            <span style="color:#f08a8a;">Couldn’t restore rateLimit.ts</span>
+            <span style="color:#9a9fa9; font-size:12px; line-height:1.45;">A new file now exists at that path. It’s still in the system Trash.</span>
+            <span style="color:#8ab4f8; font-size:12px;">Open Trash</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</x-dc>
+</body>
+</html>

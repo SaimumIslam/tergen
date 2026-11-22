@@ -1,0 +1,19 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "tergen",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 720,
+        "minHeight": 420,
+        "backgroundColor": "#0b0c0e",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 14, "y": 20 }
+      }
+    ]
+  },
+  "bundle": { "macOS": { "minimumSystemVersion": "13.0" } }
+}
