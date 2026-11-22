@@ -1,4 +1,5 @@
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { PlanCard } from "../agents/PlanCard";
 import { keymap, registry } from "../app/commands";
 import { afterPaint, platform, showToast } from "../app/state";
 import { formatChord } from "../commands/keys";
@@ -258,6 +259,9 @@ function TerminalHost(props: { session: Session }) {
       data-session={props.session.id}
       style={{ display: visible() ? "flex" : "none" }}
     >
+      <Show when={props.session.status === "running"}>
+        <PlanCard session={props.session} />
+      </Show>
       <div ref={host} class="terminal-host" />
       <Show when={props.session.status === "exited"}>
         <ExitBar session={props.session} />

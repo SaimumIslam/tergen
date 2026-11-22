@@ -1,5 +1,7 @@
+mod agents;
 mod baselines;
 mod commands;
+mod commit;
 mod error;
 mod file_watch;
 mod git;
@@ -50,6 +52,11 @@ pub fn run() {
                 baselines: Arc::new(baselines::Baselines::new(
                     app.path().app_cache_dir()?.join("snapshots"),
                 )),
+                agents: Mutex::new(Default::default()),
+                history: Arc::new(tergen_core::agents::history::HistoryStore::new(
+                    data_dir.join("history"),
+                )),
+                drafts: Default::default(),
             });
             if let Err(e) = settings_watch::spawn(app.handle().clone(), settings_path) {
                 log::error!("settings watcher failed to start: {e}");
@@ -71,6 +78,8 @@ pub fn run() {
             sessions::profiles_list,
             sessions::terminal_resolve_paths,
             sessions::open_url,
+            agents::agent_poll,
+            agents::agent_history,
             baselines::baseline_take,
             baselines::baseline_undo_reset,
             baselines::baseline_drop,
@@ -109,6 +118,10 @@ pub fn run() {
             git::git_discard_text,
             git::git_discard_restore_copy,
             git::git_init,
+            commit::commit_agents,
+            commit::commit_draft,
+            commit::commit_draft_cancel,
+            commit::git_commit,
             git::git_install_help,
         ])
         .build(tauri::generate_context!())

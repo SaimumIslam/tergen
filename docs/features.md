@@ -55,11 +55,12 @@ A profile = `name`, `command`, `args`, `env`, `cwd`.
 - One default profile opens on project start (default: Shell).
 - Missing or failing executable → clear error with the exact command attempted.
 
-### 3.4 Session Status (best-effort, no output parsing)
+### 3.4 Session Status (best-effort, no terminal output parsing)
 - **Running / exited** with exit code.
 - **Needs attention:** triggered by terminal bell (`BEL`) or OSC 9 / OSC 777 notifications, which many CLI agents emit when they finish or wait for input. Shows a tab badge, plus an OS notification if the window is unfocused (toggleable).
 - **Current directory** when the shell reports it (OSC 7).
-- No claims about an agent's internal state or reasoning.
+- **Agent details from agent files (adapters):** for agents with an adapter (Claude Code, Codex), tergen reads the transcript files the agent already writes (`~/.claude/projects`, `~/.codex/sessions`), read-only, to show context use, cost, session time, a plan waiting for approval, and the prompts typed (History). Terminal output is still never parsed and nothing is written into the agent's config. An unrecognised format turns the adapter off quietly; agents without an adapter get everything else.
+- No claims about an agent's reasoning.
 
 ### 3.5 Clickable Output
 - `path`, `path:line`, and `path:line:col` in terminal output become links that open the file at that location.
@@ -187,7 +188,9 @@ The diff view is read-only, so single-key actions are safe there:
 - Discarding an untracked file moves it to the OS trash.
 - Staged and unstaged changes are clearly separated.
 
-**Not in scope:** commit history, branches, merge conflict resolution, push/pull, PRs. Committing is done in the terminal (or by the agent).
+**Commit:** a message box under the changes list commits the staged changes (`⌘↵`) with your git config and hooks; a refused commit shows the hook's output. *✦ Draft* asks your agent CLI (headless, read-only) for a message from the staged diff, which you edit before committing.
+
+**Not in scope:** commit history, branches, merge conflict resolution, push/pull, PRs.
 
 ---
 
@@ -329,11 +332,11 @@ On reopening a project:
 ## 15. Explicitly Out of Scope
 
 - Built-in AI chat, model APIs, API-key management
-- Agent orchestration, multi-agent automation, conversation history
+- Agent orchestration, multi-agent automation, storing conversations (History keeps only a small 7-day index of prompts; the agent's own files stay the source)
 - Plugins / extension marketplace
 - Language servers, autocomplete, refactoring, diagnostics, linting UI
 - Debugger, test runner UI, task runner
-- Git history, branches, merges, commits UI, PRs, hosting integrations
+- Git history, branches, merges, PRs, hosting integrations (committing staged changes is in, §8.4)
 - Project-wide indexing
 - Cloud sync, accounts, telemetry by default
 - Remote/SSH workspaces

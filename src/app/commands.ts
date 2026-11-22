@@ -6,6 +6,7 @@ import { CommandRegistry } from "../commands/registry";
 import { editorCommands } from "../editor/commands";
 import { openFile } from "../editor/tabs";
 import { explorerCommands } from "../explorer/commands";
+import { commitCommands } from "../git/commit";
 import { reviewCommands } from "../git/review";
 import { errorMessage, ipc } from "../ipc";
 import { projectCommands } from "../project/commands";
@@ -114,6 +115,7 @@ export function registerBuiltinCommands(): void {
     ...explorerCommands,
     ...projectCommands,
     ...reviewCommands,
+    ...commitCommands,
     ...sendCommands,
   ])
     registry.register(c);

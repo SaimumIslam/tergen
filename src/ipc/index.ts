@@ -215,6 +215,69 @@ export interface SearchResult {
   truncated: boolean;
 }
 
+// ---------- agent adapters (plan.md Phase 7) ----------
+
+export type AgentKind = "claude" | "codex";
+
+export interface TokenUsage {
+  input: number;
+  output: number;
+  cacheWrite: number;
+  cacheRead: number;
+}
+
+export interface AgentStatus {
+  kind: AgentKind;
+  /** "Claude Code", "Codex". */
+  agent: string;
+  /** The agent's transcript was found. */
+  bound: boolean;
+  model: string | null;
+  contextTokens: number | null;
+  contextWindow: number | null;
+  usage: TokenUsage;
+  costUsd: number | null;
+  /** Computed from token counts and list prices. */
+  costEstimated: boolean;
+  /** Some usage was on a model without a known price. */
+  costPartial: boolean;
+  /** A plan waiting for approval in the terminal. */
+  plan: { id: string; markdown: string } | null;
+  promptCount: number;
+  promptsVersion: number;
+}
+
+export interface HistoryEntry {
+  id: string;
+  agent: AgentKind;
+  /** Tab name when the prompt was typed. */
+  session: string;
+  /** UI session id ("s3"); only valid while tergen keeps running. */
+  sessionKey: string;
+  sessionStarted: number;
+  at: number;
+  text: string;
+  /** Project-relative files the agent edited for this prompt. */
+  files: string[];
+}
+
+// ---------- commit (plan.md Phase 8) ----------
+
+export interface DraftAgent {
+  id: string;
+  name: string;
+}
+
+export interface CommitResult {
+  ok: boolean;
+  oid: string;
+  subject: string;
+  /** Everything git and the hooks printed. */
+  output: string;
+  /** On failure: installed commit hooks (one of them likely refused). */
+  hooks: string[];
+}
+
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -378,6 +441,27 @@ export const ipc = {
 
   /** macOS: Command Line Tools installer; elsewhere the git download page. */
   gitInstallHelp: (): Promise<void> => call("git_install_help"),
+
+  // ---------- commit ----------
+
+  commitAgents: (): Promise<DraftAgent[]> =>
+    inTauri ? call("commit_agents") : Promise.resolve([]),
+  commitDraft: (agent: string): Promise<string> => call("commit_draft", { agent }),
+  commitDraftCancel: (): Promise<void> =>
+    inTauri ? call("commit_draft_cancel") : Promise.resolve(),
+  gitCommit: (message: string): Promise<CommitResult> => call("git_commit", { message }),
+
+  // ---------- agents ----------
+
+  agentPoll: (
+    id: number,
+    key: string,
+    label: string,
+    cwd: string | undefined,
+  ): Promise<AgentStatus | null> =>
+    inTauri ? call("agent_poll", { id, key, label, cwd }) : Promise.resolve(null),
+  agentHistory: (): Promise<HistoryEntry[]> =>
+    inTauri ? call("agent_history") : Promise.resolve([]),
 
   settingsOpen: (): Promise<string> =>
     inTauri ? call<string>("settings_open") : Promise.reject(new Error("Not running in tergen")),

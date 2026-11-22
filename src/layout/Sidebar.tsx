@@ -1,4 +1,5 @@
 import { For, Match, Show, Switch } from "solid-js";
+import { HistoryPanel } from "../agents/HistoryPanel";
 import { type SidebarTab, setSidebarTab, sidebarTab } from "../app/state";
 import { Explorer } from "../explorer/Explorer";
 import { ChangesPanel, DiscardFooter } from "../git/ChangesPanel";
@@ -39,10 +40,7 @@ export function Sidebar() {
           <ChangesPanel />
         </Match>
         <Match when={sidebarTab() === "history"}>
-          <section class="sidebar-body empty" tabIndex={-1}>
-            <p>No agent history.</p>
-            <p class="hint">Prompts from agent sessions are listed here.</p>
-          </section>
+          <HistoryPanel />
         </Match>
       </Switch>
       <footer class="sidebar-footer">

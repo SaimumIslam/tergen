@@ -238,6 +238,23 @@ impl PtySession {
         }
     }
 
+    /// Command line (argv, split on spaces) of the foreground program, if it
+    /// is not the session's own process. Unix only.
+    pub fn foreground_command(&self) -> Option<Vec<String>> {
+        #[cfg(unix)]
+        {
+            let leader = self.master.lock().unwrap().as_ref()?.process_group_leader()?;
+            if Some(leader as u32) == self.pid {
+                return None;
+            }
+            process_args(leader as u32)
+        }
+        #[cfg(windows)]
+        {
+            None
+        }
+    }
+
     fn release_pty(&self) {
         let mut st = self.flow.state.lock().unwrap();
         st.closed = true;
@@ -316,6 +333,16 @@ fn emit_loop(flow: &Flow, on_output: impl Fn(Vec<u8>)) {
     let mut st = flow.state.lock().unwrap();
     st.emitter_done = true;
     flow.cv.notify_all();
+}
+
+#[cfg(unix)]
+fn process_args(pid: u32) -> Option<Vec<String>> {
+    let out = std::process::Command::new("ps")
+        .args(["-o", "args=", "-p", &pid.to_string()])
+        .output()
+        .ok()?;
+    let line = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (!line.is_empty()).then(|| line.split_whitespace().map(str::to_string).collect())
 }
 
 #[cfg(unix)]

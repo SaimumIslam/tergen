@@ -15,6 +15,7 @@ import { settings } from "../settings/store";
 import { formatClock } from "../terminal/format";
 import { sessionName } from "../terminal/sessions";
 import { baselineInfo, baselineSessions, filterLabel, HEAD_KEY, resetBaseline } from "./baselines";
+import { CommitBox } from "./CommitBox";
 import { baselineKey, changesFilter, setChangesFilter, sinceChanges } from "./filter";
 import { openItem } from "./review";
 import {
@@ -572,6 +573,7 @@ export function ChangesPanel() {
         <UndoFailed />
         <FilterPicker git />
         <List />
+        <CommitBox />
       </Match>
       <Match when={gitState()?.state === "notRepo"}>
         <FilesSince />

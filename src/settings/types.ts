@@ -34,6 +34,7 @@ export interface Settings {
   profiles: Profile[];
   "watcher.exclude": string[];
   "git.path": string | null;
+  "git.commitAgent": string | null;
 }
 
 export interface SettingsError {
@@ -86,4 +87,5 @@ export const DEFAULT_SETTINGS: Settings = {
     "__pycache__",
   ],
   "git.path": null,
+  "git.commitAgent": null,
 };

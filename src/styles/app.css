@@ -2445,3 +2445,478 @@ body.dragging-path * {
 .badge.since {
   border-color: var(--ui-accent-focus);
 }
+
+/* ---------- Agent adapters (plan.md Phase 7) ---------- */
+
+.agent-usage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agent-usage .mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.agent-usage .sep,
+.history-meta .sep {
+  color: var(--ui-text-faint);
+}
+
+.ctx-meter {
+  position: relative;
+  width: 28px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ui-border-strong);
+  overflow: hidden;
+}
+
+.ctx-meter > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--ui-accent-success);
+}
+
+.ctx-meter[data-tone="mid"] > span {
+  background: var(--ui-accent-attention);
+}
+
+.ctx-meter[data-tone="high"] > span {
+  background: var(--ui-accent-danger);
+}
+
+.plan-card {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 45%;
+  margin: 8px 10px 0;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 10px;
+  background: var(--ui-bg-panel);
+  box-shadow: var(--ui-shadow);
+  font: 12.5px / 1.45 var(--font-ui);
+  color: var(--ui-text);
+}
+
+.plan-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 8px;
+}
+
+.plan-glyph {
+  color: var(--ui-accent-attention);
+}
+
+.plan-titles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.plan-kicker {
+  color: var(--ui-text-subtle);
+  font-size: 11px;
+}
+
+.plan-title {
+  color: var(--ui-text-strong);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 11px;
+  color: var(--ui-accent-attention);
+  background: color-mix(in srgb, var(--ui-accent-attention) 12%, transparent);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.plan-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.plan-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 12px 6px;
+  user-select: text;
+}
+
+.plan-summary {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--ui-text-muted);
+}
+
+.plan-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-step {
+  display: flex;
+  gap: 10px;
+  padding: 5px 0;
+  border-top: 1px solid var(--ui-border);
+}
+
+.plan-step-no {
+  flex: none;
+  width: 18px;
+  color: var(--ui-text-faint);
+  font: 11px var(--font-mono);
+  text-align: right;
+  padding-top: 1px;
+}
+
+.plan-step-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.plan-step-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.plan-file {
+  font: 11px var(--font-mono);
+  color: var(--ui-text-subtle);
+}
+
+.plan-risk,
+.plan-risk-count {
+  color: var(--ui-accent-attention);
+  font-size: 11px;
+}
+
+.plan-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--ui-border);
+}
+
+.plan-note {
+  flex: 1;
+  min-width: 0;
+  color: var(--ui-text-subtle);
+  font-size: 11.5px;
+}
+
+.history-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.history-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 6px;
+}
+
+.history-head .segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.history-summary {
+  color: var(--ui-text-subtle);
+  font-size: 11.5px;
+}
+
+.history-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 4px 16px;
+}
+
+.history-empty {
+  padding: 12px 8px;
+}
+
+.history-item {
+  border-radius: 7px;
+}
+
+.history-item.open {
+  background: var(--ui-bg-hover);
+}
+
+.history-row {
+  width: 100%;
+  display: flex;
+  gap: 6px;
+  padding: 6px 6px;
+  border-radius: 7px;
+  text-align: left;
+}
+
+.history-row:hover {
+  background: var(--ui-bg-hover);
+}
+
+.history-caret {
+  flex: none;
+  width: 10px;
+  margin-top: 6px;
+  height: 0;
+  border: 4px solid transparent;
+  border-left-color: var(--ui-text-faint);
+  border-right-width: 0;
+}
+
+.history-item.open .history-caret {
+  transform: rotate(90deg);
+}
+
+.history-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.history-text {
+  color: var(--ui-text);
+  font-size: 12.5px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.history-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: var(--ui-text-subtle);
+  font-size: 11px;
+}
+
+.history-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 8px 8px 22px;
+}
+
+.history-full {
+  margin: 0 0 6px;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: 11.5px / 1.45 var(--font-mono);
+  color: var(--ui-text-muted);
+  user-select: text;
+}
+
+.history-file {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  height: 22px;
+  align-items: center;
+  padding: 0 4px;
+  border-radius: 5px;
+  text-align: left;
+  font-size: 12px;
+}
+
+.history-file:hover {
+  background: var(--ui-bg-active);
+}
+
+.history-file-name {
+  color: var(--ui-text);
+  white-space: nowrap;
+}
+
+.history-file-dir {
+  color: var(--ui-text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.btn.ghost {
+  border-color: transparent;
+  color: var(--ui-text-subtle);
+}
+
+/* ---------- Commit (plan.md Phase 8) ---------- */
+
+.commit-box {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid var(--ui-border);
+}
+
+.commit-box.empty {
+  padding: 6px 12px;
+}
+
+.commit-hint {
+  margin: 0;
+  font-size: 11.5px;
+}
+
+.commit-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 10px;
+  background: var(--ui-bg-window);
+  overflow: hidden;
+}
+
+.commit-field:focus-within {
+  border-color: var(--ui-accent-focus);
+}
+
+.commit-message {
+  min-height: 44px;
+  max-height: 200px;
+  resize: vertical;
+  padding: 8px 10px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ui-text);
+  font: 12.5px / 1.45 var(--font-ui);
+  user-select: text;
+}
+
+.commit-message:disabled {
+  color: var(--ui-text-faint);
+}
+
+.commit-drafting {
+  position: absolute;
+  inset: 0 0 34px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--ui-text-subtle);
+  font-size: 12px;
+  background: color-mix(in srgb, var(--ui-bg-window) 70%, transparent);
+}
+
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ui-border-strong);
+  border-top-color: var(--ui-accent-focus);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.commit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 6px;
+}
+
+.commit-note {
+  flex: 1;
+  color: var(--ui-text-subtle);
+  font-size: 11px;
+  text-align: right;
+}
+
+.split-button {
+  display: inline-flex;
+}
+
+.split-caret {
+  padding: 0 5px;
+}
+
+.btn.primary:disabled:hover {
+  background: var(--ui-button-primary-bg);
+}
+
+.commit-failure {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--ui-accent-danger);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.commit-failure-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.commit-failure-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.commit-output {
+  margin: 0;
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font: 11px / 1.45 var(--font-mono);
+  color: var(--ui-text-muted);
+  user-select: text;
+}
+
+.commit-failure .hint {
+  margin: 0;
+  font-size: 11px;
+}

@@ -101,6 +101,11 @@ pub struct Settings {
     /// `null` = `git` on the login PATH.
     #[serde(rename = "git.path")]
     pub git_path: Option<String>,
+
+    /// Agent that drafts commit messages; `null` = the default profile's
+    /// agent if it can, else the first one installed.
+    #[serde(rename = "git.commitAgent")]
+    pub git_commit_agent: Option<String>,
 }
 
 impl Default for Settings {
@@ -143,6 +148,7 @@ impl Default for Settings {
             .map(String::from)
             .to_vec(),
             git_path: None,
+            git_commit_agent: None,
         }
     }
 }
@@ -200,7 +206,10 @@ pub const DEFAULT_SETTINGS_FILE: &str = r#"// tergen settings. Changes apply as 
   "watcher.exclude": [".git", "node_modules", "target", "build", "dist", ".next", ".venv", "__pycache__"],
 
   // git executable for the Changes panel. null = "git" on your PATH.
-  "git.path": null
+  "git.path": null,
+  // Agent that drafts commit messages: "claude", "codex", "gemini", "opencode".
+  // null = the default profile's agent if it can, else the first one found.
+  "git.commitAgent": null
 }
 "#;
 

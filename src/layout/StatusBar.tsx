@@ -1,4 +1,5 @@
 import { Match, Show, Switch } from "solid-js";
+import { UsageItem } from "../agents/UsageItem";
 import { registry } from "../app/commands";
 import { activeTab, cursorInfo } from "../editor/tabs";
 import { gitState } from "../git/store";
@@ -59,6 +60,7 @@ export function StatusBar(props: { version: string }) {
         </span>
         <Show when={project()}>
           <GitStatusItem />
+          <UsageItem />
         </Show>
       </div>
       <div class="status-right">

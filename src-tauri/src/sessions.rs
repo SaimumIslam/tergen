@@ -1,6 +1,7 @@
 //! Terminal session commands. Output streams to the UI as raw bytes over a
 //! per-session channel; exits are broadcast as `session://exit` events.
 
+use crate::agents::AgentSlot;
 use crate::error::{IpcError, IpcResult};
 use crate::state::AppState;
 use serde::{Deserialize, Serialize};
@@ -93,6 +94,7 @@ pub async fn session_spawn(
         .map_err(|e| IpcError::Internal(e.to_string()))?;
 
     let profile = request.profile.filter(|p| p != profiles::SHELL_ID);
+    let is_profile = profile.is_some();
     let (program, args, cwd, command) = match profile {
         None => {
             let program = shell_env::default_shell(settings.terminal_shell.as_deref());
@@ -140,12 +142,14 @@ pub async fn session_spawn(
         move |info| {
             if let Some(state) = exit_app.try_state::<AppState>() {
                 state.sessions.lock().unwrap().remove(&id);
+                state.agents.lock().unwrap().remove(&id);
             }
             let _ = exit_app.emit(EXIT_EVENT, ExitEvent { id, info });
         },
     )?;
     let pid = session.pid();
     state.sessions.lock().unwrap().insert(id, session);
+    state.agents.lock().unwrap().insert(id, AgentSlot::new(&command, cwd.clone(), is_profile));
     log::info!("session {id} started: {command} (pid {pid:?})");
     Ok(SessionInfo { id, pid, command, cwd: cwd.to_string_lossy().into_owned() })
 }
@@ -191,6 +195,7 @@ pub async fn session_busy(app: AppHandle, id: u32) -> Option<String> {
 /// period). Returns once the processes are gone.
 #[tauri::command]
 pub async fn session_close(app: AppHandle, id: u32) -> IpcResult<()> {
+    app.state::<AppState>().agents.lock().unwrap().remove(&id);
     let Some(session) = app.state::<AppState>().sessions.lock().unwrap().remove(&id) else {
         return Ok(()); // already exited
     };

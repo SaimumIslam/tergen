@@ -1,6 +1,8 @@
 //! tergen-core: logic that does not depend on Tauri, so it can be unit-tested
 //! headless on every platform.
 
+pub mod agents;
+pub mod commit;
 pub mod discards;
 pub mod file_index;
 pub mod git;

@@ -419,3 +419,45 @@ fn file_snapshots_list_changes_without_git() {
     let c: Vec<_> = base.changes(&now).into_iter().map(|c| (c.path, c.status)).collect();
     assert_eq!(c, [("a.tf".into(), 'M'), ("gone.tf".into(), 'D'), ("modules/cdn.tf".into(), 'A')]);
 }
+
+#[test]
+fn commit_runs_hooks_and_reports_failures() {
+    let Some(f) = Fixture::new() else { return };
+    let repo = f.repo();
+    assert!(repo.draft_input().is_err(), "nothing staged");
+    f.write("a.txt", "one\n");
+    f.git(&["add", "a.txt"]);
+    let input = repo.draft_input().unwrap();
+    assert!(input.stat.contains("a.txt"));
+    assert!(input.patch.contains("+one"));
+    assert!(input.subjects.is_empty());
+
+    let ok = repo.commit("feat: first\n\nBody.\n").unwrap();
+    assert!(ok.ok, "{}", ok.output);
+    assert_eq!(ok.subject, "feat: first");
+    assert!(!ok.oid.is_empty());
+    assert_eq!(f.git(&["log", "--format=%B", "-n1"]).trim(), "feat: first\n\nBody.");
+    assert_eq!(
+        repo.draft_input().err().map(|e| e.to_string()).as_deref(),
+        Some("Nothing is staged.")
+    );
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let hook = f.root.join(".git/hooks/pre-commit");
+        fs::write(&hook, "#!/bin/sh\necho 'checking…'\necho 'lint failed: a.txt' >&2\nexit 1\n")
+            .unwrap();
+        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        f.write("a.txt", "two\n");
+        f.git(&["add", "a.txt"]);
+        assert_eq!(repo.draft_input().unwrap().subjects, ["feat: first"]);
+        let bad = repo.commit("fix: second").unwrap();
+        assert!(!bad.ok);
+        assert!(bad.output.contains("checking…"), "{}", bad.output);
+        assert!(bad.output.contains("lint failed: a.txt"), "{}", bad.output);
+        assert_eq!(bad.hooks, ["pre-commit"]);
+        assert_eq!(f.git(&["rev-list", "--count", "HEAD"]).trim(), "1");
+    }
+    assert!(repo.commit("  \n").is_err());
+}

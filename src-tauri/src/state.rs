@@ -36,4 +36,10 @@ pub struct AppState {
     pub discards: Arc<DiscardStore>,
     /// Session baselines (features.md §8.2).
     pub baselines: Arc<crate::baselines::Baselines>,
+    /// Agent transcript trackers per terminal session (plan.md Phase 7).
+    pub agents: Mutex<crate::agents::Agents>,
+    /// Prompt history index, per project.
+    pub history: Arc<tergen_core::agents::history::HistoryStore>,
+    /// Commit message draft in progress (plan.md Phase 8).
+    pub drafts: crate::commit::DraftState,
 }
