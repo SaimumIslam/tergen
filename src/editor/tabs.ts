@@ -360,6 +360,8 @@ export interface OpenOptions {
   source?: FileSource;
   line?: number;
   col?: number;
+  /** Select this many UTF-16 units from `col` (a search match). */
+  length?: number;
   /** Move focus into the editor (default true). */
   focus?: boolean;
 }
@@ -374,7 +376,7 @@ export async function openFile(path: string, opts: OpenOptions = {}): Promise<vo
   }
   await activateTab(tab.id, opts.focus ?? true);
   enforceTabLimit();
-  if (opts.line) goToLine(opts.line, opts.col);
+  if (opts.line) goToLine(opts.line, opts.col, opts.length);
 }
 
 /** Open next to the active tab, like most editors. */
@@ -834,13 +836,13 @@ export function removePath(path: string): void {
 
 // ---------- navigation ----------
 
-export function goToLine(line: number, col = 1): void {
+export function goToLine(line: number, col = 1, length = 0): void {
   if (!view || !viewTab) return;
   const doc = view.state.doc;
   const l = doc.line(Math.min(Math.max(1, line), doc.lines));
   const pos = Math.min(l.from + Math.max(0, col - 1), l.to);
   view.dispatch({
-    selection: { anchor: pos },
+    selection: { anchor: pos, head: Math.min(pos + Math.max(0, length), l.to) },
     effects: E().EditorView.scrollIntoView(pos, { y: "center" }),
   });
   view.focus();

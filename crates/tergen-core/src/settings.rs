@@ -22,6 +22,16 @@ pub enum IgnoredFiles {
     Hide,
 }
 
+/// Where the terminal pane sits next to the editor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum TerminalPosition {
+    #[default]
+    Left,
+    Bottom,
+    Right,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SendSelectionAs {
@@ -98,6 +108,8 @@ pub struct Settings {
     /// Share of the main area given to the terminal (0.15–0.85).
     #[serde(rename = "layout.terminalRatio")]
     pub layout_terminal_ratio: f64,
+    #[serde(rename = "layout.terminalPosition")]
+    pub layout_terminal_position: TerminalPosition,
 
     #[serde(rename = "agent.defaultProfile")]
     pub agent_default_profile: String,
@@ -119,6 +131,10 @@ pub struct Settings {
     /// agent if it can, else the first one installed.
     #[serde(rename = "git.commitAgent")]
     pub git_commit_agent: Option<String>,
+
+    /// Look for a new release at startup and every few hours (release builds only).
+    #[serde(rename = "update.check")]
+    pub update_check: bool,
 }
 
 impl Default for Settings {
@@ -145,6 +161,7 @@ impl Default for Settings {
             layout_sidebar: true,
             layout_status_bar: true,
             layout_terminal_ratio: 0.5,
+            layout_terminal_position: TerminalPosition::Left,
             agent_default_profile: "shell".into(),
             agent_send_selection_as: SendSelectionAs::Reference,
             agent_notifications: true,
@@ -163,6 +180,7 @@ impl Default for Settings {
             .to_vec(),
             git_path: None,
             git_commit_agent: None,
+            update_check: true,
         }
     }
 }
@@ -208,6 +226,8 @@ pub const DEFAULT_SETTINGS_FILE: &str = r#"// tergen settings. Changes apply as 
   "layout.statusBar": true,
   // Share of the main area used by the terminal, 0.15 to 0.85.
   "layout.terminalRatio": 0.5,
+  // Where the terminal sits next to the editor: "left", "bottom" or "right".
+  "layout.terminalPosition": "left",
 
   // Profile opened when a project starts: "shell", "claude", "codex", ...
   "agent.defaultProfile": "shell",
@@ -227,7 +247,11 @@ pub const DEFAULT_SETTINGS_FILE: &str = r#"// tergen settings. Changes apply as 
   "git.path": null,
   // Agent that drafts commit messages: "claude", "codex", "gemini", "opencode".
   // null = the default profile's agent if it can, else the first one found.
-  "git.commitAgent": null
+  "git.commitAgent": null,
+
+  // Check GitHub Releases for a new tergen version (startup, then every 6 hours).
+  // Nothing is downloaded until you choose to. Release builds only.
+  "update.check": true
 }
 "#;
 
@@ -382,7 +406,7 @@ impl SettingsStore {
         if let Err(e) = parse(&text) {
             return Err(format!("settings.json has an error ({e}); fix it first."));
         }
-        let json = serde_json::to_string(value).map_err(|e| e.to_string())?;
+        let json = value_text(key, value).map_err(|e| e.to_string())?;
         let updated = crate::jsonc::set_top_level(&text, key, &json)?;
         parse(&updated).map_err(|e| format!("couldn't update settings.json: {e}"))?;
         write_atomic(&self.path, updated.as_bytes()).map_err(|e| e.to_string())?;
@@ -397,6 +421,28 @@ impl SettingsStore {
         }
         write_atomic(&self.path, DEFAULT_SETTINGS_FILE.as_bytes())
     }
+}
+
+/// JSON for a top-level value: one line, except arrays of objects
+/// (profiles), which get one object per line under their key.
+fn value_text(key: &str, value: &serde_json::Value) -> serde_json::Result<String> {
+    let lines: Vec<String> = match value {
+        // Profiles keep the documented field order (name, command, args, env, cwd).
+        serde_json::Value::Array(_) if key == "profiles" => {
+            match serde_json::from_value::<Vec<Profile>>(value.clone()) {
+                Ok(list) => list.iter().map(serde_json::to_string).collect::<Result<_, _>>()?,
+                Err(_) => return serde_json::to_string(value),
+            }
+        }
+        serde_json::Value::Array(items) if items.iter().any(|v| v.is_object()) => {
+            items.iter().map(serde_json::to_string).collect::<Result<_, _>>()?
+        }
+        v => return serde_json::to_string(v),
+    };
+    if lines.is_empty() {
+        return Ok("[]".into());
+    }
+    Ok(format!("[\n    {}\n  ]", lines.join(",\n    ")))
 }
 
 /// Crash-safe write: temp file in the same directory, fsync, then rename.
@@ -506,5 +552,31 @@ mod tests {
         assert_eq!(store.settings(), &Settings::default());
         store.ensure_file().unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), DEFAULT_SETTINGS_FILE);
+    }
+
+    #[test]
+    fn set_writes_profiles_readably_and_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let mut store = SettingsStore::new(path.clone());
+        let profiles = serde_json::json!([
+            { "name": "Backend", "command": "claude", "args": ["--x"], "env": {}, "cwd": "./server" }
+        ]);
+        let snap = store.set("profiles", &profiles).unwrap();
+        assert!(snap.error.is_none());
+        assert_eq!(snap.settings.profiles[0].cwd.as_deref(), Some("./server"));
+        let text = std::fs::read_to_string(&path).unwrap();
+        let want = r#"  "profiles": [
+    {"name":"Backend","command":"claude","args":["--x"],"env":{},"cwd":"./server"}
+  ],"#;
+        assert!(text.contains(want), "{text}");
+        // Comments elsewhere survive; scalar arrays stay on one line.
+        assert!(text.contains("// Theme id."));
+        store.set("watcher.exclude", &serde_json::json!(["a", "b"])).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(r#""watcher.exclude": ["a","b"]"#), "{text}");
+        store.set("layout.terminalPosition", &serde_json::json!("bottom")).unwrap();
+        assert_eq!(store.settings().layout_terminal_position, TerminalPosition::Bottom);
+        assert!(store.set("layout.terminalPosition", &serde_json::json!("top")).is_err());
     }
 }

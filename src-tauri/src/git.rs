@@ -355,3 +355,67 @@ pub fn git_install_help(app: tauri::AppHandle) -> IpcResult<()> {
             .map_err(|e| IpcError::Internal(e.to_string()))
     }
 }
+
+// ---------- clone (welcome screen, plan.md Phase 10) ----------
+
+/// Stop flag of the clone in progress (one at a time).
+static CLONE_STOP: std::sync::Mutex<Option<Arc<std::sync::atomic::AtomicBool>>> =
+    std::sync::Mutex::new(None);
+
+/// Folder name a clone of `url` gets (shown and editable in the form).
+#[tauri::command]
+pub fn git_clone_name(url: String) -> Option<String> {
+    git::clone_dir_name(&url)
+}
+
+/// Clone `url` into `parent/name`; progress lines arrive on `progress`.
+/// Returns the new folder, which the UI then opens as the project.
+#[tauri::command]
+pub async fn git_clone(
+    url: String,
+    parent: String,
+    name: String,
+    progress: tauri::ipc::Channel<String>,
+    state: State<'_, AppState>,
+) -> IpcResult<String> {
+    let git_path = state.settings.lock().unwrap().settings().git_path.clone();
+    let processes = state.processes.clone();
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    {
+        let mut cur = CLONE_STOP.lock().unwrap();
+        if cur.is_some() {
+            return Err(IpcError::Invalid("A clone is already running.".into()));
+        }
+        *cur = Some(stop.clone());
+    }
+    let result = blocking(move || {
+        let git = Git::find(git_path.as_deref()).ok_or(GitError::Missing)?;
+        let mut last = std::time::Instant::now() - std::time::Duration::from_secs(1);
+        let dest = git::clone(
+            &git,
+            &url,
+            PathBuf::from(&parent).as_path(),
+            &name,
+            &processes,
+            &stop,
+            |l| {
+                // Progress redraws come fast; ~10 updates a second is plenty.
+                if last.elapsed() >= std::time::Duration::from_millis(100) || !l.contains('%') {
+                    last = std::time::Instant::now();
+                    let _ = progress.send(l.to_string());
+                }
+            },
+        )?;
+        Ok(dest.to_string_lossy().into_owned())
+    })
+    .await;
+    *CLONE_STOP.lock().unwrap() = None;
+    result
+}
+
+#[tauri::command]
+pub fn git_clone_cancel() {
+    if let Some(stop) = CLONE_STOP.lock().unwrap().as_ref() {
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}

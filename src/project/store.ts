@@ -63,7 +63,10 @@ const [recents, setRecents] = createSignal<RecentProject[]>([]);
 /** True while switching projects, so a second request can't interleave. */
 let switching = false;
 
-export { project, recents };
+/** Welcome screen shows the clone form (plan.md Phase 10). */
+const [cloneOpen, setCloneOpen] = createSignal(false);
+
+export { cloneOpen, project, recents, setCloneOpen };
 
 // ---------- live file sync (features.md §6) ----------
 

@@ -8,6 +8,8 @@ import { decorations, findItem, gitState } from "../git/store";
 import { type DirEntry, errorMessage, ipc } from "../ipc";
 import { type MenuItem, showMenu } from "../layout/Menu";
 import { project } from "../project/store";
+import { SearchBox, SearchResults } from "../search/SearchPanel";
+import { openSearch, searching } from "../search/store";
 import { startPathDrag } from "../terminal/drop";
 import {
   collapse,
@@ -62,6 +64,12 @@ function entryMenu(entry: DirEntry | null): MenuItem[] {
   }
   const path = entry?.path ?? "";
   items.push(
+    { separator: true },
+    {
+      label: entry && entry.kind === "dir" ? "Find in Folder…" : "Find in Project…",
+      run: () => openSearch(entry?.kind === "dir" ? entry.path : null),
+      chord: entry?.kind === "dir" ? undefined : chord("search.findInFiles"),
+    },
     { separator: true },
     { label: "Copy Path", run: () => void copy(ipc.absolutePath(path)) },
     { label: "Copy Relative Path", disabled: !entry, run: () => void copy(path) },
@@ -284,10 +292,15 @@ export function Explorer() {
           </button>
         </div>
       </div>
+      <SearchBox />
+      <Show when={searching()}>
+        <SearchResults />
+      </Show>
       <div
         ref={(el) => {
           treeEl = el;
         }}
+        style={{ display: searching() ? "none" : undefined }}
         class="sidebar-body tree"
         role="tree"
         aria-label="Files"

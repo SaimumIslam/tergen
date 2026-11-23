@@ -21,6 +21,8 @@ import { TitleBar } from "./layout/TitleBar";
 import { Toasts } from "./layout/Toasts";
 import { installCloseGuard, openLaunchProject, openProject, project } from "./project/store";
 import { Welcome } from "./project/Welcome";
+import { SettingsScreen } from "./settings/SettingsScreen";
+import { settingsScreen } from "./settings/screen";
 import { settings } from "./settings/store";
 import { ConfirmClose } from "./terminal/ConfirmClose";
 import { DragHint } from "./terminal/DragHint";
@@ -29,6 +31,7 @@ import { HunkNote } from "./terminal/HunkNote";
 import { TerminalPane } from "./terminal/TerminalPane";
 import { applyTheme } from "./theme";
 import { activeTheme } from "./theme/active";
+import { startUpdateChecks } from "./updates/store";
 
 registerBuiltinCommands();
 
@@ -44,12 +47,13 @@ async function installFolderDrop(): Promise<() => void> {
 }
 
 function Workspace() {
+  const position = () => settings()["layout.terminalPosition"];
   return (
     <div class="workspace">
       <Show when={sidebarVisible()}>
         <Sidebar />
       </Show>
-      <main class="main">
+      <main class={`main terminal-${position()}`}>
         {/* Hidden, never unmounted: sessions keep running and keep scrollback. */}
         <div
           class="main-slot"
@@ -61,7 +65,13 @@ function Workspace() {
           <TerminalPane />
         </div>
         <Show when={terminalVisible()}>
-          <Splitter ratio={terminalRatio()} onChange={setTerminalRatio} />
+          {/* Row/column-reverse puts the terminal on the right or at the bottom. */}
+          <Splitter
+            ratio={terminalRatio()}
+            onChange={setTerminalRatio}
+            orientation={position() === "bottom" ? "horizontal" : "vertical"}
+            side={position() === "left" ? "start" : "end"}
+          />
         </Show>
         <div class="main-slot grow">
           <EditorPane />
@@ -85,6 +95,7 @@ export function App() {
       for (const fn of disposers) fn();
     });
     void openLaunchProject();
+    startUpdateChecks();
   });
 
   // Settings → theme, fonts, layout defaults. Re-runs on every live reload.
@@ -112,6 +123,9 @@ export function App() {
       </Show>
       <Show when={paletteOpen()}>
         <Palette />
+      </Show>
+      <Show when={settingsScreen()}>
+        <SettingsScreen />
       </Show>
       <ConfirmClose />
       <HunkNote />

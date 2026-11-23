@@ -15,6 +15,7 @@ const ROWS: Row[] = [
   ["layout.toggleTerminal", "cmd+j", "ctrl+shift+j"],
   ["session.new", "cmd+t", "ctrl+shift+t"],
   ["session.split", "cmd+\\", "ctrl+shift+\\"],
+  ["session.unsplit", "cmd+shift+\\", "ctrl+shift+alt+\\"],
   ["session.newWithProfile", "cmd+shift+t", "ctrl+shift+alt+t"],
   ["session.next", "cmd+shift+]", "ctrl+shift+]"],
   ["session.previous", "cmd+shift+[", "ctrl+shift+["],
@@ -22,7 +23,8 @@ const ROWS: Row[] = [
   ["focus.terminal", "cmd+2", "ctrl+shift+2"],
   ["layout.toggleExplorer", "cmd+b", "ctrl+shift+b"],
   ["git.openChanges", "cmd+shift+g", "ctrl+shift+g"],
-  ["settings.open", "cmd+,", "ctrl+,"],
+  ["search.findInFiles", "cmd+shift+f", "ctrl+shift+f"],
+  ["settings.show", "cmd+,", "ctrl+,"],
   // Terminal (must be terminal-safe: Cmd on macOS, Ctrl+Shift elsewhere).
   // macOS copy/paste come from the Edit menu, so they have no binding here.
   ["session.restart", "cmd+r", "ctrl+shift+r", "terminal"],

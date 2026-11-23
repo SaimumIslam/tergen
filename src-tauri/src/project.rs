@@ -349,3 +349,40 @@ pub async fn quick_open_search(
     })
     .await
 }
+
+// ---------- project search ----------
+
+/// Stop flag of the search in flight; a new search (or cancel) sets it.
+static SEARCH_STOP: Mutex<Option<Arc<std::sync::atomic::AtomicBool>>> = Mutex::new(None);
+
+fn replace_search(next: Option<Arc<std::sync::atomic::AtomicBool>>) {
+    let prev = std::mem::replace(&mut *SEARCH_STOP.lock().unwrap(), next);
+    if let Some(p) = prev {
+        p.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Text search across the project (Files tab, ⇧⌘F). A newer call cancels this one.
+#[tauri::command]
+pub async fn search_text(
+    query: tergen_core::search::Query,
+    state: State<'_, AppState>,
+) -> IpcResult<tergen_core::search::SearchResult> {
+    let root = root(&state)?;
+    let exclude = state.settings.lock().unwrap().settings().watcher_exclude.clone();
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    replace_search(Some(stop.clone()));
+    blocking(move || {
+        let started = std::time::Instant::now();
+        let r =
+            tergen_core::search::run(&root, &query, &exclude, &stop).map_err(IpcError::Invalid)?;
+        log::debug!("search: {} matches in {:?}", r.matches, started.elapsed());
+        Ok(r)
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn search_cancel() {
+    replace_search(None);
+}

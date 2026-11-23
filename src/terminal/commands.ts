@@ -1,3 +1,4 @@
+import { showToast } from "../app/state";
 import type { Command } from "../commands/registry";
 import { project } from "../project/store";
 import { defaultProfile } from "./profiles";
@@ -7,12 +8,16 @@ import {
   copySelection,
   cycle,
   focusActiveTerminal,
+  MAX_SPLIT,
+  moveActive,
   newSession,
   pasteClipboard,
   restartSession,
   sessions,
   setRenamingId,
-  toggleSplit,
+  split,
+  splitAdd,
+  unsplit,
 } from "./sessions";
 import { profileMenu } from "./TerminalPane";
 
@@ -29,9 +34,34 @@ export const terminalCommands: Command[] = [
   {
     id: "session.split",
     category: "Terminal",
-    title: "Split / Unsplit Terminal",
-    run: () =>
-      toggleSplit(() => newSession({ cwd: project()?.root, profile: defaultProfile().id })),
+    title: "Split Terminal",
+    enabled: hasActive,
+    run: () => {
+      const ok = splitAdd(() => newSession({ cwd: project()?.root, profile: defaultProfile().id }));
+      if (!ok && (split()?.length ?? 0) >= MAX_SPLIT)
+        showToast(`Up to ${MAX_SPLIT} sessions can be shown side by side.`, "info");
+    },
+  },
+  {
+    id: "session.unsplit",
+    category: "Terminal",
+    title: "Unsplit Terminal",
+    enabled: () => !!split(),
+    run: unsplit,
+  },
+  {
+    id: "session.moveLeft",
+    category: "Terminal",
+    title: "Move Session Left",
+    enabled: () => sessions().length > 1,
+    run: () => moveActive(-1),
+  },
+  {
+    id: "session.moveRight",
+    category: "Terminal",
+    title: "Move Session Right",
+    enabled: () => sessions().length > 1,
+    run: () => moveActive(1),
   },
   {
     id: "session.newShell",

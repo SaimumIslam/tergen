@@ -6,6 +6,7 @@ import { formatChord } from "../commands/keys";
 import { ipc } from "../ipc";
 import { type MenuItem, showMenuAt } from "../layout/Menu";
 import { project } from "../project/store";
+import { showSettings } from "../settings/screen";
 import { describeExit, formatClock, formatDuration } from "./format";
 import { loadProfiles, pickableProfiles, profileById } from "./profiles";
 import {
@@ -15,7 +16,10 @@ import {
   closeSession,
   idleSessions,
   isVisible,
+  MAX_SPLIT,
+  moveSession,
   newSession,
+  removeFromSplit,
   rename,
   renamingId,
   restartSession,
@@ -37,10 +41,7 @@ export async function profileMenu(el: HTMLElement): Promise<void> {
     hint: p.available ? (p.isDefault ? "default" : undefined) : "not found",
     run: () => void newSession({ cwd: project()?.root, profile: p.id }),
   }));
-  items.push(
-    { separator: true },
-    { label: "Edit Profiles…", run: () => registry.execute("settings.open") },
-  );
+  items.push({ separator: true }, { label: "Edit Profiles…", run: () => showSettings("profiles") });
   showMenuAt(el, items);
 }
 
@@ -62,6 +63,49 @@ function statusClass(s: Session): string {
   return "dot running";
 }
 
+/**
+ * Drag a tab along the strip to reorder (pointer events: HTML5 drag and drop
+ * is unreliable with native file drops enabled). Starts after 4 px.
+ */
+function startTabDrag(e: PointerEvent, id: string) {
+  if (e.button !== 0 || renamingId() === id) return;
+  const tab = e.currentTarget as HTMLElement;
+  const strip = tab.parentElement;
+  if (!strip) return;
+  const x0 = e.clientX;
+  let dragging = false;
+  const move = (ev: PointerEvent) => {
+    if (!dragging) {
+      if (Math.abs(ev.clientX - x0) < 4) return;
+      dragging = true;
+      tab.setPointerCapture(ev.pointerId);
+      tab.classList.add("dragging");
+      document.body.classList.add("resizing");
+    }
+    // New index = how many other tabs sit left of the pointer.
+    const others = [...strip.querySelectorAll<HTMLElement>(".session-tab")].filter(
+      (t) => t !== tab,
+    );
+    const index = others.filter((t) => {
+      const r = t.getBoundingClientRect();
+      return ev.clientX > r.left + r.width / 2;
+    }).length;
+    moveSession(id, index);
+  };
+  const up = () => {
+    window.removeEventListener("pointermove", move);
+    tab.classList.remove("dragging");
+    document.body.classList.remove("resizing");
+    if (dragging) {
+      // Swallow the click that follows a drag.
+      window.addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+    }
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up, { once: true });
+  window.addEventListener("pointercancel", up, { once: true });
+}
+
 function Tab(props: { session: Session }) {
   const s = () => props.session;
   const active = () => activeId() === s().id;
@@ -77,6 +121,7 @@ function Tab(props: { session: Session }) {
       tabIndex={-1}
       aria-selected={active()}
       classList={{ "session-tab": true, active: active(), attention: !!s().attention }}
+      onPointerDown={(e) => startTabDrag(e, s().id)}
       onMouseDown={(e) => {
         if (e.button === 1) {
           e.preventDefault();
@@ -321,22 +366,32 @@ function TerminalHost(props: { session: Session }) {
   // Mount after the first frame so the window paints before xterm starts.
   onMount(() => afterPaint(() => void attach(props.session.id, host)));
   const visible = () => isVisible(props.session.id);
-  const half = () => split()?.indexOf(props.session.id) ?? -1;
+  const pane = () => split()?.indexOf(props.session.id) ?? -1;
   return (
     <div
       class="terminal-slot"
       classList={{
-        "split-half": half() >= 0,
-        "split-second": half() === 1,
-        focused: half() >= 0 && activeId() === props.session.id,
+        "split-half": pane() >= 0,
+        "split-second": pane() > 0,
+        focused: pane() >= 0 && activeId() === props.session.id,
       }}
       data-session={props.session.id}
-      style={{ display: visible() ? "flex" : "none", order: Math.max(0, half()) }}
+      data-pane={pane() >= 0 ? pane() : undefined}
+      style={{ display: visible() ? "flex" : "none", order: Math.max(0, pane()) }}
     >
-      <Show when={half() >= 0}>
+      <Show when={pane() >= 0}>
         <div class="split-title">
           <span class={statusClass(props.session)} aria-hidden="true" />
-          {sessionName(props.session)}
+          <span class="split-name">{sessionName(props.session)}</span>
+          <button
+            type="button"
+            class="split-remove"
+            title="Remove from split (keeps the session)"
+            aria-label={`Remove ${sessionName(props.session)} from split`}
+            onClick={() => removeFromSplit(props.session.id)}
+          >
+            ×
+          </button>
         </div>
       </Show>
       <Show when={props.session.status === "running"}>
@@ -393,10 +448,22 @@ export function TerminalPane() {
           type="button"
           class="icon-button"
           classList={{ active: !!split() }}
-          title={`${split() ? "Unsplit" : "Split"} terminal (${key("session.split")})`}
-          aria-label={split() ? "Unsplit terminal" : "Split terminal"}
+          title={
+            (split()?.length ?? 1) >= MAX_SPLIT
+              ? `Unsplit terminal (${key("session.unsplit")})`
+              : `Split terminal (${key("session.split")}) · right-click to unsplit`
+          }
+          aria-label="Split terminal"
           aria-pressed={!!split()}
-          onClick={() => registry.execute("session.split")}
+          onClick={() =>
+            registry.execute(
+              (split()?.length ?? 1) >= MAX_SPLIT ? "session.unsplit" : "session.split",
+            )
+          }
+          onContextMenu={(e) => {
+            e.preventDefault();
+            registry.execute("session.unsplit");
+          }}
         >
           ◫
         </button>
@@ -411,7 +478,11 @@ export function TerminalPane() {
           ▾
         </button>
       </div>
-      <div class="pane-body terminal-body" data-scope="terminal">
+      <div
+        class="pane-body terminal-body"
+        classList={{ [`split-${split()?.length ?? 0}`]: !!split() }}
+        data-scope="terminal"
+      >
         <For each={sessions()}>{(s) => <TerminalHost session={s} />}</For>
         <Show when={sessions().length === 0}>
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focus target when no session exists */}

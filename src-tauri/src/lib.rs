@@ -72,6 +72,7 @@ pub fn run() {
             commands::settings_open,
             commands::settings_set,
             updates::update_check,
+            updates::update_download,
             updates::update_install,
             commands::keybindings_get,
             commands::keybindings_ensure,
@@ -111,6 +112,8 @@ pub fn run() {
             project::fs_read_text,
             project::fs_write_text,
             project::quick_open_search,
+            project::search_text,
+            project::search_cancel,
             git::git_status,
             git::git_diff,
             git::git_stage_hunk,
@@ -129,6 +132,9 @@ pub fn run() {
             commit::commit_draft_cancel,
             commit::git_commit,
             git::git_install_help,
+            git::git_clone_name,
+            git::git_clone,
+            git::git_clone_cancel,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build tergen");

@@ -7,6 +7,7 @@ import { type Command, label } from "../commands/registry";
 import { activeTab, goToLine, lineCount, openFile, tabs } from "../editor/tabs";
 import { errorMessage, type FileMatch, ipc } from "../ipc";
 import { project } from "../project/store";
+import { openSearch, setQuery as setSearchQuery } from "../search/store";
 import { activeThemeId, chooseTheme, setPreview, themeList } from "../theme/active";
 import type { Theme } from "../theme/schema";
 import { parseFileQuery, parseLineQuery } from "./paletteQuery";
@@ -278,6 +279,20 @@ export function Palette() {
                   {emptyText()}
                   <Show when={emptyHint()}>
                     <div class="hint">{emptyHint()}</div>
+                  </Show>
+                  <Show when={mode() === "files" && fileInfo() && query().trim()}>
+                    <button
+                      type="button"
+                      class="btn small palette-empty-action"
+                      onClick={() => {
+                        const q = query().trim();
+                        close();
+                        setSearchQuery(q);
+                        openSearch();
+                      }}
+                    >
+                      Search file contents for “{query().trim()}”
+                    </button>
                   </Show>
                 </div>
               }

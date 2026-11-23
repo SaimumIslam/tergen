@@ -215,6 +215,39 @@ export interface SearchResult {
   truncated: boolean;
 }
 
+// ---------- project search (plan.md Phase 10) ----------
+
+export interface TextQuery {
+  text: string;
+  caseSensitive: boolean;
+  wholeWord: boolean;
+  regex: boolean;
+  /** Project-relative folder; null = whole project. */
+  scope: string | null;
+}
+
+export interface LineHit {
+  line: number;
+  /** 1-based UTF-16 column of the first match. */
+  col: number;
+  text: string;
+  /** UTF-16 [start, end) ranges in `text`. */
+  ranges: [number, number][];
+}
+
+export interface FileHits {
+  path: string;
+  lines: LineHit[];
+  matches: number;
+}
+
+export interface TextSearchResult {
+  files: FileHits[];
+  matches: number;
+  truncated: boolean;
+  cancelled: boolean;
+}
+
 // ---------- agent adapters (plan.md Phase 7) ----------
 
 export type AgentKind = "claude" | "codex";
@@ -290,6 +323,7 @@ export interface UpdateInfo {
   current: string;
   available: string | null;
   notes: string | null;
+  downloaded: boolean;
 }
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -388,12 +422,28 @@ export const ipc = {
   projectStateSet: (value: unknown): Promise<void> => call("project_state_set", { value }),
 
   /** Native folder picker. Null when cancelled. */
-  pickFolder: async (): Promise<string | null> => {
+  pickFolder: async (title = "Open Folder", defaultPath?: string): Promise<string | null> => {
     if (!inTauri) return null;
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const r = await open({ directory: true, multiple: false, title: "Open Folder" });
+    const r = await open({ directory: true, multiple: false, title, defaultPath });
     return typeof r === "string" ? r : null;
   },
+
+  gitCloneName: (url: string): Promise<string | null> =>
+    inTauri ? call("git_clone_name", { url }) : Promise.resolve(null),
+  gitClone: async (
+    url: string,
+    parent: string,
+    name: string,
+    onProgress: (line: string) => void,
+  ): Promise<string> => {
+    if (!inTauri) throw { code: "invalid", message: "Cloning needs the tergen app." };
+    const { Channel } = await import("@tauri-apps/api/core");
+    const progress = new Channel<string>();
+    progress.onmessage = onProgress;
+    return call<string>("git_clone", { url, parent, name, progress });
+  },
+  gitCloneCancel: (): Promise<void> => (inTauri ? call("git_clone_cancel") : Promise.resolve()),
 
   // ---------- files ----------
 
@@ -417,6 +467,8 @@ export const ipc = {
 
   quickOpenSearch: (query: string, limit: number): Promise<SearchResult> =>
     call("quick_open_search", { query, limit }),
+  searchText: (query: TextQuery): Promise<TextSearchResult> => call("search_text", { query }),
+  searchCancel: (): Promise<void> => (inTauri ? call("search_cancel") : Promise.resolve()),
 
   // ---------- git ----------
 
@@ -478,6 +530,7 @@ export const ipc = {
     inTauri ? call("agent_history") : Promise.resolve([]),
 
   updateCheck: (): Promise<UpdateInfo> => call("update_check"),
+  updateDownload: (): Promise<void> => call("update_download"),
   updateInstall: (): Promise<void> => call("update_install"),
 
   keybindingsGet: (): Promise<KeybindingsSnapshot | null> =>

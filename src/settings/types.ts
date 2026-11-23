@@ -29,6 +29,7 @@ export interface Settings {
   "layout.sidebar": boolean;
   "layout.statusBar": boolean;
   "layout.terminalRatio": number;
+  "layout.terminalPosition": "left" | "bottom" | "right";
   "agent.defaultProfile": string;
   "agent.sendSelectionAs": "reference" | "contents";
   "agent.notifications": boolean;
@@ -36,6 +37,7 @@ export interface Settings {
   "watcher.exclude": string[];
   "git.path": string | null;
   "git.commitAgent": string | null;
+  "update.check": boolean;
 }
 
 export interface SettingsError {
@@ -74,6 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   "layout.sidebar": true,
   "layout.statusBar": true,
   "layout.terminalRatio": 0.5,
+  "layout.terminalPosition": "left",
   "agent.defaultProfile": "shell",
   "agent.sendSelectionAs": "reference",
   "agent.notifications": true,
@@ -90,4 +93,5 @@ export const DEFAULT_SETTINGS: Settings = {
   ],
   "git.path": null,
   "git.commitAgent": null,
+  "update.check": true,
 };

@@ -3,7 +3,16 @@ import { keymap } from "../app/commands";
 import { platform } from "../app/state";
 import { formatChord } from "../commands/keys";
 import { inTauri } from "../ipc";
-import { forgetRecent, loadRecents, openProject, pickAndOpen, recents } from "./store";
+import { CloneForm } from "./CloneForm";
+import {
+  cloneOpen,
+  forgetRecent,
+  loadRecents,
+  openProject,
+  pickAndOpen,
+  recents,
+  setCloneOpen,
+} from "./store";
 
 const key = (command: string) => formatChord(keymap().chordFor(command) ?? "", platform);
 
@@ -53,7 +62,19 @@ export function Welcome() {
             <span>Open folder…</span>
             <kbd>{key("project.open")}</kbd>
           </button>
+          <button
+            type="button"
+            class="welcome-action"
+            aria-expanded={cloneOpen()}
+            onClick={() => setCloneOpen(!cloneOpen())}
+          >
+            <span>Clone repository…</span>
+          </button>
         </div>
+
+        <Show when={cloneOpen()}>
+          <CloneForm />
+        </Show>
 
         <section class="welcome-section">
           <h2>Recent</h2>

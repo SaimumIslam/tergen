@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { keymap, registry } from "../app/commands";
+import { keymap, registry, setTerminalPosition } from "../app/commands";
 import { platform, sidebarVisible, terminalVisible } from "../app/state";
 import { formatChord } from "../commands/keys";
 import {
@@ -10,7 +10,9 @@ import {
   project,
   recents,
 } from "../project/store";
+import { settings } from "../settings/store";
 import { AttentionPill } from "../terminal/AttentionPill";
+import { UpdatePill } from "../updates/UpdatePill";
 import { type MenuItem, showMenuAt } from "./Menu";
 
 async function projectMenu(el: HTMLElement) {
@@ -34,6 +36,24 @@ async function projectMenu(el: HTMLElement) {
   if (current) {
     items.push({ separator: true }, { label: "Close Folder", run: () => void closeProject() });
   }
+  showMenuAt(el, items);
+}
+
+function layoutMenu(el: HTMLElement) {
+  const current = settings()["layout.terminalPosition"];
+  const items: MenuItem[] = (["left", "bottom", "right"] as const).map((pos) => ({
+    label: `Terminal ${capitalize(pos)}`,
+    hint: pos === current ? "✓" : undefined,
+    run: () => setTerminalPosition(pos),
+  }));
+  items.push(
+    { separator: true },
+    {
+      label: terminalVisible() ? "Hide Terminal" : "Show Terminal",
+      run: () => registry.execute("layout.toggleTerminal"),
+      chord: keymap().chordFor("layout.toggleTerminal"),
+    },
+  );
   showMenuAt(el, items);
 }
 
@@ -67,6 +87,7 @@ export function TitleBar() {
         <kbd>{searchKey()}</kbd>
       </button>
       <div class="titlebar-right" data-tauri-drag-region>
+        <UpdatePill />
         <AttentionPill />
         <Show when={project()}>
           <button
@@ -84,13 +105,19 @@ export function TitleBar() {
             class="icon-button"
             classList={{ active: terminalVisible() }}
             onClick={() => registry.execute("layout.toggleTerminal")}
-            title="Toggle terminal"
+            onContextMenu={(e) => {
+              e.preventDefault();
+              layoutMenu(e.currentTarget);
+            }}
+            title="Toggle terminal (right-click: position)"
             aria-pressed={terminalVisible()}
           >
-            <span class="glyph-terminal" />
+            <span class={`glyph-terminal at-${settings()["layout.terminalPosition"]}`} />
           </button>
         </Show>
       </div>
     </header>
   );
 }
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

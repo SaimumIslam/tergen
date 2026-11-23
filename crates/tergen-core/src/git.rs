@@ -1001,5 +1001,135 @@ pub fn read_for_undo(path: &Path, limit: u64) -> std::io::Result<Option<Vec<u8>>
 
 pub mod snapshot;
 
+// ---------- clone (welcome screen, plan.md Phase 10) ----------
+
+/// The folder name `git clone` picks for `url`: last path segment, `.git` dropped.
+pub fn clone_dir_name(url: &str) -> Option<String> {
+    let trimmed = url.trim().trim_end_matches(['/', '\\']);
+    let trimmed = trimmed.strip_suffix(".git").unwrap_or(trimmed);
+    let last = trimmed.rsplit(['/', '\\', ':']).next()?.trim();
+    (!last.is_empty() && last != "." && last != "..").then(|| last.to_string())
+}
+
+/// `git clone --progress -- <url> <parent>/<name>`. Progress lines (git
+/// redraws them with `\r`) go to `progress`. `cancel` stops git and removes
+/// the half-made folder. User git config and credential helpers apply; git
+/// never prompts (no terminal), so a repo that needs a password fails with
+/// git's message instead of hanging.
+pub fn clone(
+    git: &Git,
+    url: &str,
+    parent: &Path,
+    name: &str,
+    processes: &crate::process::ProcessRegistry,
+    cancel: &AtomicBool,
+    mut progress: impl FnMut(&str),
+) -> Result<PathBuf> {
+    let url = url.trim();
+    if url.is_empty() || url.starts_with('-') {
+        return Err(GitError::Invalid("Enter a repository URL.".into()));
+    }
+    let name = name.trim();
+    if name.is_empty() || name.contains(['/', '\\']) || name == "." || name == ".." {
+        return Err(GitError::Invalid("Choose a folder name.".into()));
+    }
+    if !parent.is_dir() {
+        return Err(GitError::Invalid(format!("{} isn't a folder.", parent.display())));
+    }
+    let dest = parent.join(name);
+    if dest.exists() && std::fs::read_dir(&dest).map(|mut d| d.next().is_some()).unwrap_or(true) {
+        return Err(GitError::Invalid(format!("{} already exists.", dest.display())));
+    }
+    let existed = dest.exists();
+
+    let mut cmd = git.command(parent);
+    cmd.args(["clone", "--progress", "--", url]).arg(&dest).stdout(Stdio::null());
+    crate::process::configure_command(&mut cmd);
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| GitError::Failed(format!("could not run {}: {e}", git.exe.display())))?;
+    let pid = child.id();
+    let _ = processes.track(pid);
+
+    // stderr: progress (\r-separated redraws) and errors.
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    let mut stderr = child.stderr.take();
+    let reader = std::thread::spawn(move || {
+        let mut all = Vec::new();
+        let mut line = Vec::new();
+        let mut buf = [0u8; 4096];
+        while let Some(Ok(n)) = stderr.as_mut().map(|p| p.read(&mut buf)) {
+            if n == 0 {
+                break;
+            }
+            for &b in &buf[..n] {
+                if b == b'\r' || b == b'\n' {
+                    if !line.is_empty() {
+                        let _ = tx.send(String::from_utf8_lossy(&line).into_owned());
+                        all.extend_from_slice(&line);
+                        all.push(b'\n');
+                        line.clear();
+                    }
+                } else {
+                    line.push(b);
+                }
+            }
+            if all.len() > 256 * 1024 {
+                all.drain(..all.len() - 64 * 1024);
+            }
+        }
+        all.extend_from_slice(&line);
+        all
+    });
+
+    let status = loop {
+        while let Ok(l) = rx.try_recv() {
+            progress(&l);
+        }
+        if let Some(s) = child.try_wait()? {
+            break Some(s);
+        }
+        if cancel.load(Ordering::Relaxed) {
+            let _ = processes.terminate(pid, crate::process::DEFAULT_GRACE, || {
+                child.try_wait().ok().flatten().is_some()
+            });
+            let _ = child.wait();
+            break None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(80));
+    };
+    processes.forget(pid);
+    let stderr = reader.join().unwrap_or_default();
+    while let Ok(l) = rx.try_recv() {
+        progress(&l);
+    }
+    let failed = !status.is_some_and(|s| s.success());
+    if failed {
+        // git removes its own folder on failure, but not when killed.
+        if !existed {
+            let _ = std::fs::remove_dir_all(&dest);
+        }
+        let Some(status) = status else {
+            return Err(GitError::Invalid("Clone cancelled.".into()));
+        };
+        // Progress noise isn't the reason; keep the lines git flags.
+        let text = String::from_utf8_lossy(&stderr);
+        let reason: Vec<&str> = text
+            .lines()
+            .filter(|l| {
+                let l = l.trim_start();
+                l.starts_with("fatal:") || l.starts_with("error:") || l.starts_with("remote:")
+            })
+            .collect();
+        let reason = if reason.is_empty() { text.lines().collect() } else { reason };
+        return Err(GitError::Failed(failure_message(
+            &["clone"],
+            reason.join("\n").as_bytes(),
+            status.code(),
+        )));
+    }
+    Ok(dest)
+}
+
 #[cfg(test)]
 mod tests;

@@ -461,3 +461,46 @@ fn commit_runs_hooks_and_reports_failures() {
     }
     assert!(repo.commit("  \n").is_err());
 }
+
+#[test]
+fn clone_dir_names() {
+    assert_eq!(clone_dir_name("https://github.com/a/tergen.git").as_deref(), Some("tergen"));
+    assert_eq!(clone_dir_name("git@github.com:a/b.git").as_deref(), Some("b"));
+    assert_eq!(clone_dir_name("https://host/x/y/").as_deref(), Some("y"));
+    assert_eq!(clone_dir_name("/local/path/repo").as_deref(), Some("repo"));
+    assert_eq!(clone_dir_name("host:repo").as_deref(), Some("repo"));
+    assert_eq!(clone_dir_name("  ").as_deref(), None);
+}
+
+#[test]
+fn clone_local_repo_reports_progress_and_refuses_existing_folder() {
+    let Some(f) = Fixture::new() else { return };
+    f.write("a.txt", "hi\n");
+    f.commit_all();
+    let parent = f.root.parent().unwrap().join("clones");
+    fs::create_dir_all(&parent).unwrap();
+    let procs = crate::process::ProcessRegistry::new();
+    let cancel = AtomicBool::new(false);
+    let url = f.root.to_string_lossy().into_owned();
+    // `--progress` forces progress output even for a local clone.
+    let mut lines = Vec::new();
+    let dest = clone(&f.git, &url, &parent, "copy", &procs, &cancel, |l| lines.push(l.to_string()))
+        .unwrap();
+    assert_eq!(fs::read_to_string(dest.join("a.txt")).unwrap(), "hi\n");
+    assert!(lines.iter().any(|l| l.starts_with("Cloning into")), "{lines:?}");
+    let again = clone(&f.git, &url, &parent, "copy", &procs, &cancel, |_| {});
+    assert!(matches!(again, Err(GitError::Invalid(m)) if m.contains("already exists")));
+
+    // A failing clone leaves no folder behind and says why.
+    let missing = parent.join("nope").to_string_lossy().into_owned();
+    let err = clone(&f.git, &missing, &parent, "bad", &procs, &cancel, |_| {}).unwrap_err();
+    assert!(!parent.join("bad").exists());
+    assert!(err.to_string().to_lowercase().contains("does not exist"), "{err}");
+    assert!(clone(&f.git, "--upload-pack=x", &parent, "y", &procs, &cancel, |_| {}).is_err());
+
+    // Cancelled before it starts: no folder.
+    let stop = AtomicBool::new(true);
+    let err = clone(&f.git, &url, &parent, "stopped", &procs, &stop, |_| {}).unwrap_err();
+    assert!(err.to_string().contains("cancelled"), "{err}");
+    assert!(!parent.join("stopped").exists());
+}

@@ -45,7 +45,8 @@ The agent does the heavy work. The editor exists to:
 - Rename sessions (e.g. `Claude – Backend`, `Dev Server`).
 - Profile label on each tab distinguishes agent sessions from plain shells.
 - Close individual sessions; closing a running agent asks for confirmation.
-- Optional split: two sessions side by side (max 2 in V1). `⌘\` / `Ctrl+Shift+\` toggles; a tab outside the split replaces the focused half; the focused half has a blue top rule.
+- Optional split: up to four sessions side by side (2 × 2 for four). `⌘\` / `Ctrl+Shift+\` adds a pane, `⌘⇧\` / `Ctrl+Shift+Alt+\` unsplits, × on a pane takes it out; a tab outside the split replaces the focused pane; the focused pane has a blue top rule.
+- Drag tabs to reorder them (also *Move Session Left/Right*).
 - Reopening a project brings back last time's session tabs (profile, name, folder) waiting for **Start** (↵); processes never start on their own. `sessions.restore`: `"ask"` (default) or `"off"`.
 
 ### 3.3 Profiles
@@ -246,6 +247,7 @@ No language servers, autocomplete, or diagnostics in V1.
 | Toggle explorer | `Cmd+B` | `Ctrl+Shift+B` | Global |
 | Open Git changes | `Cmd+Shift+G` | `Ctrl+Shift+G` | Global |
 | Settings | `Cmd+,` | `Ctrl+,` | Global |
+| Find in files | `Cmd+Shift+F` | `Ctrl+Shift+F` | Global |
 | Save | `Cmd+S` | `Ctrl+S` | Editor |
 | Find / replace | `Cmd+F` / `Cmd+Alt+F` | `Ctrl+F` / `Ctrl+H` | Editor |
 | Go to line | `Cmd+L` | `Ctrl+G` | Editor |
@@ -272,10 +274,10 @@ No language servers, autocomplete, or diagnostics in V1.
 ## 12. Settings
 
 - `settings.json` (global) with full defaults documented in-file; changes apply live.
-- `Cmd/Ctrl+,` opens it in the editor; invalid JSON shows the error and keeps the last valid config.
-- A settings screen comes in V1.1.
+- Invalid JSON shows the error and keeps the last valid config; the settings screen is read-only until it's fixed.
+- `Cmd/Ctrl+,` opens the settings screen: a form over `settings.json` (search, one section per area, custom profiles). Each change is written into the file, keeping its comments, and applies live. *Open Settings (JSON)* edits the file directly.
 
-Covers: default shell, profiles, default profile, editor and terminal fonts, line height, tab size / spaces, scrollback, terminal/editor split ratio, theme (and OS-follow pair), watcher excludes, editor tab limit, ignored files in the explorer (dim/hide), show/hide sidebar, status bar, and line numbers, send-selection mode (reference vs. contents), notifications on/off, git executable path.
+Covers: default shell, profiles, default profile, editor and terminal fonts, line height, tab size / spaces, scrollback, terminal/editor split ratio, theme (and OS-follow pair), watcher excludes, editor tab limit, ignored files in the explorer (dim/hide), show/hide sidebar, status bar, and line numbers, send-selection mode (reference vs. contents), notifications on/off, git executable path, terminal position (left / bottom / right), commit-message agent, session restore, update checks.
 
 ```json
 {

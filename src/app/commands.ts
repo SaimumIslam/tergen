@@ -11,10 +11,14 @@ import { commitCommands } from "../git/commit";
 import { reviewCommands } from "../git/review";
 import { errorMessage, ipc } from "../ipc";
 import { projectCommands } from "../project/commands";
-import { closeProject, project } from "../project/store";
-import { settings } from "../settings/store";
+import { project } from "../project/store";
+import { openSearch } from "../search/store";
+import { hideSettings, settingsScreen, showSettings } from "../settings/screen";
+import { setSetting, settings } from "../settings/store";
+import type { Settings } from "../settings/types";
 import { focusActiveTerminal, terminalCommands } from "../terminal/commands";
 import { sendCommands } from "../terminal/send";
+import { checkNow } from "../updates/store";
 import {
   afterPaint,
   focusArea,
@@ -86,6 +90,12 @@ export function registerBuiltinCommands(): void {
       title: "Toggle Terminal",
       run: () => void setTerminalVisible(!terminalVisible()),
     },
+    ...(["left", "bottom", "right"] as const).map((pos) => ({
+      id: `layout.terminal${capitalize(pos)}`,
+      category: "View",
+      title: `Terminal ${capitalize(pos)}`,
+      run: () => setTerminalPosition(pos),
+    })),
     {
       id: "layout.toggleExplorer",
       category: "View",
@@ -118,6 +128,14 @@ export function registerBuiltinCommands(): void {
       },
     },
     {
+      id: "search.findInFiles",
+      category: "Search",
+      title: "Find in Files",
+      run: () => {
+        if (project()) openSearch();
+      },
+    },
+    {
       id: "theme.select",
       category: "Preferences",
       title: "Color Theme",
@@ -147,32 +165,7 @@ export function registerBuiltinCommands(): void {
       id: "app.checkForUpdates",
       category: "Help",
       title: "Check for Updates",
-      run: async () => {
-        try {
-          const u = await ipc.updateCheck();
-          if (!u.supported) {
-            showToast(`tergen ${u.current}. This build doesn't update itself.`, "info");
-          } else if (!u.available) {
-            showToast(`tergen ${u.current} is up to date.`, "info");
-          } else {
-            showToast(
-              `tergen ${u.available} is available (you have ${u.current}).`,
-              "info",
-              15_000,
-              {
-                label: "Install and restart",
-                // Restarting stops terminals: ask about unsaved files and busy sessions first.
-                run: async () => {
-                  if (!(await closeProject())) return;
-                  await ipc.updateInstall().catch((e) => showToast(errorMessage(e), "error", 8000));
-                },
-              },
-            );
-          }
-        } catch (e) {
-          showToast(errorMessage(e), "error", 8000);
-        }
-      },
+      run: () => checkNow(),
     },
     {
       id: "keybindings.open",
@@ -187,6 +180,12 @@ export function registerBuiltinCommands(): void {
           showToast(errorMessage(e), "error");
         }
       },
+    },
+    {
+      id: "settings.show",
+      category: "Preferences",
+      title: "Settings",
+      run: () => (settingsScreen() ? hideSettings() : showSettings()),
     },
     {
       id: "settings.open",
@@ -215,3 +214,12 @@ export function registerBuiltinCommands(): void {
   ])
     registry.register(c);
 }
+
+/** Move the terminal pane; saved in settings.json so every project uses it. */
+export function setTerminalPosition(pos: Settings["layout.terminalPosition"]): void {
+  setTerminalVisible(true);
+  if (settings()["layout.terminalPosition"] !== pos)
+    void setSetting("layout.terminalPosition", pos);
+}
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

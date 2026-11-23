@@ -13,6 +13,7 @@ pub mod profiles;
 pub mod project_state;
 pub mod pty;
 pub mod recent;
+pub mod search;
 pub mod settings;
 pub mod shell_env;
 pub mod watcher;

@@ -5,7 +5,7 @@
  */
 import type { FitAddon } from "@xterm/addon-fit";
 import type { Terminal } from "@xterm/xterm";
-import { createEffect, createRoot, createSignal, on } from "solid-js";
+import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { platform, showToast, terminalVisible } from "../app/state";
 import { openFile } from "../editor/tabs";
@@ -58,30 +58,81 @@ const [renamingId, setRenamingId] = createSignal<string | null>(null);
 /** Last terminal that had keyboard focus: where context is sent (§4). */
 const [lastFocusedId, setLastFocusedId] = createSignal<string | null>(null);
 
-/** Split view (design 2a): the two sessions side by side, or null. Max 2 in V1. */
-const [split, setSplit] = createSignal<[string, string] | null>(null);
+/**
+ * Split view (design 2a): the sessions shown side by side, in order, or null.
+ * Two to MAX_SPLIT panes (V1.1 lifts the V1 limit of 2).
+ */
+const [split, setSplit] = createSignal<string[] | null>(null);
+export const MAX_SPLIT = 4;
 
 export { activeId, confirmClose, renamingId, setConfirmClose, setRenamingId, split };
 
-/** Whether a session is on screen (the active one, or either half of a split). */
+/** Whether a session is on screen (the active one, or a pane of the split). */
 export const isVisible = (id: string): boolean => activeId() === id || !!split()?.includes(id);
 
-/** Split with the next session (a new one if there is only one); again to unsplit. */
-export function toggleSplit(newOne: () => string): void {
-  if (split()) {
-    setSplit(null);
-    queueMicrotask(refitVisible);
-    return;
-  }
+/**
+ * Add a pane: the next session not on screen (a new one if there is none).
+ * Returns false at MAX_SPLIT.
+ */
+export function splitAdd(newOne: () => string): boolean {
   const current = activeId();
-  if (!current) return;
+  if (!current) return false;
+  const panes = split() ?? [current];
+  if (panes.length >= MAX_SPLIT) return false;
   const list = store.sessions;
   const i = list.findIndex((x) => x.id === current);
-  const other = list[i + 1] ?? list[i - 1];
-  const otherId = other ? other.id : newOne();
-  setSplit([current, otherId]);
-  activate(otherId);
+  const rotated = [...list.slice(i + 1), ...list.slice(0, Math.max(0, i))];
+  const other = rotated.find((x) => !panes.includes(x.id));
+  batch(() => {
+    // A new session would otherwise replace the focused pane (showInPane).
+    setSplit(null);
+    const id = other ? other.id : newOne();
+    setSplit([...panes, id]);
+    activate(id);
+  });
   queueMicrotask(refitVisible);
+  return true;
+}
+
+/** Back to one session: the focused pane stays. */
+export function unsplit(): void {
+  if (!split()) return;
+  setSplit(null);
+  queueMicrotask(refitVisible);
+}
+
+/** Take one pane out of the split (the session keeps running in its tab). */
+export function removeFromSplit(id: string): void {
+  const panes = split();
+  if (!panes?.includes(id)) return;
+  const rest = panes.filter((x) => x !== id);
+  batch(() => {
+    setSplit(rest.length > 1 ? rest : null);
+    if (activeId() === id) setActiveId(rest[0] ?? null);
+  });
+  queueMicrotask(refitVisible);
+  focusActiveTerminal();
+}
+
+/** Move a tab to `index` in the strip (drag to reorder, Move Left/Right). */
+export function moveSession(id: string, index: number): void {
+  const list = store.sessions;
+  const from = list.findIndex((x) => x.id === id);
+  if (from < 0) return;
+  const to = Math.max(0, Math.min(list.length - 1, index));
+  if (from === to) return;
+  setStore("sessions", (l) => {
+    const next = [...l];
+    const [item] = next.splice(from, 1);
+    if (item) next.splice(to, 0, item);
+    return next;
+  });
+}
+
+export function moveActive(delta: 1 | -1): void {
+  const id = activeId();
+  const i = store.sessions.findIndex((x) => x.id === id);
+  if (id && i >= 0) moveSession(id, i + delta);
 }
 
 function refitVisible() {
@@ -267,7 +318,7 @@ export async function attach(id: string, host: HTMLElement): Promise<void> {
   term.textarea?.addEventListener("focus", () => {
     setLastFocusedId(id);
     clearAttention(id);
-    // Focusing the other half of a split makes it the active session.
+    // Focusing another pane of the split makes it the active session.
     if (split()?.includes(id) && activeId() !== id) setActiveId(id);
   });
   installSequences(id, term);
@@ -386,11 +437,12 @@ export async function closeSession(id: string, force = false): Promise<void> {
   // Pick the neighbour to activate before removing.
   const list = store.sessions;
   const idx = list.findIndex((x) => x.id === id);
-  const pair = split();
-  if (pair?.includes(id)) {
-    // Closing half of a split leaves the other half alone on screen.
-    setSplit(null);
-    if (activeId() === id) setActiveId(pair[0] === id ? pair[1] : pair[0]);
+  const panes = split();
+  if (panes?.includes(id)) {
+    // Closing a pane leaves the others on screen (one left = no split).
+    const rest = panes.filter((x) => x !== id);
+    setSplit(rest.length > 1 ? rest : null);
+    if (activeId() === id) setActiveId(rest[0] ?? null);
     queueMicrotask(refitVisible);
   } else if (activeId() === id) {
     const next = list[idx + 1] ?? list[idx - 1];
@@ -412,12 +464,12 @@ function disposeRuntime(id: string) {
   runtimes.delete(id);
 }
 
-/** Make `id` active; outside a split's pair it replaces the focused half. */
+/** Make `id` active; outside the split it replaces the focused pane. */
 function showInPane(id: string) {
-  const pair = split();
+  const panes = split();
   const current = activeId();
-  if (pair && !pair.includes(id) && current) {
-    setSplit(pair.map((x) => (x === current ? id : x)) as [string, string]);
+  if (panes && !panes.includes(id) && current) {
+    setSplit(panes.map((x) => (x === current ? id : x)));
   }
   setActiveId(id);
 }
