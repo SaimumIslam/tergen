@@ -67,6 +67,7 @@ impl From<tergen_core::workspace::FsError> for IpcError {
             FsError::OutsideRoot(_) => IpcError::Invalid(msg),
             FsError::Exists(_) => IpcError::Exists(msg),
             FsError::NotFound(_) => IpcError::NotFound(msg),
+            FsError::TooLarge(..) => IpcError::Invalid(msg),
             FsError::Trash(..) | FsError::Io(_) => IpcError::Io(msg),
         }
     }

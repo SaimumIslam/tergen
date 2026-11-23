@@ -4,6 +4,8 @@ import { platform, showToast } from "../app/state";
 import { formatChord } from "../commands/keys";
 import { errorMessage, ipc } from "../ipc";
 import { showMenu } from "../layout/Menu";
+import { showsSource, showsViewer, viewerFor } from "../viewers/kinds";
+import { ViewerBar, ViewerBody, viewerModel } from "../viewers/TextViewer";
 import { formatBytes, revealLabel } from "./format";
 import {
   activateTab,
@@ -20,10 +22,15 @@ import {
   tabs,
   toggleCompare,
   togglePin,
+  viewMode,
 } from "./tabs";
 
 /** The diff viewer loads on first use (features.md §14.2: diffs only when viewed). */
 const DiffView = lazy(() => import("../git/DiffView"));
+/** Image viewer: only when an image is opened. */
+const ImageView = lazy(() =>
+  import("../viewers/ImageView").then((m) => ({ default: m.ImageView })),
+);
 
 const key = (command: string) => formatChord(keymap().chordFor(command) ?? "", platform);
 
@@ -219,7 +226,20 @@ export function EditorPane() {
     );
   });
 
+  const viewerKind = createMemo(() => {
+    const t = activeTab();
+    return t?.kind === "text" && !t.diff ? viewerFor(t.path) : null;
+  });
+  const mode = () => {
+    const t = activeTab();
+    return t ? viewMode(t) : null;
+  };
+  const model = viewerModel(activeTab, viewerKind);
   const showText = () => activeTab()?.kind === "text";
+  const showEditor = () => {
+    const m = mode();
+    return showText() && (!m || showsSource(m));
+  };
 
   return (
     <section class="pane editor-pane" aria-label="Editor">
@@ -244,7 +264,7 @@ export function EditorPane() {
       <div
         class="pane-body editor-body"
         data-scope="editor"
-        tabIndex={showText() ? -1 : 0}
+        tabIndex={showEditor() ? -1 : 0}
         style={{ display: activeTab()?.diff ? "none" : undefined }}
       >
         <Show when={activeTab()?.deleted ? activeTab() : undefined} keyed>
@@ -310,7 +330,32 @@ export function EditorPane() {
             </div>
           )}
         </Show>
-        <div ref={host} class="editor-host" style={{ display: showText() ? "flex" : "none" }} />
+        <Show when={viewerKind() && activeTab()} keyed>
+          {(t) => (
+            <ViewerBar
+              tab={t}
+              kind={viewerKind() ?? "markdown"}
+              mode={mode() ?? ""}
+              model={model()}
+            />
+          )}
+        </Show>
+        <div class="editor-main" classList={{ split: mode() === "split" }}>
+          <div ref={host} class="editor-host" style={{ display: showEditor() ? "flex" : "none" }} />
+          <Show
+            when={(() => {
+              const m = mode();
+              const t = activeTab();
+              const md = model();
+              return m && showsViewer(m) && t && md ? { t, md } : undefined;
+            })()}
+          >
+            {(v) => <ViewerBody tab={v().t} model={v().md} />}
+          </Show>
+          <Show when={activeTab()?.kind === "image" ? activeTab() : undefined} keyed>
+            {(t) => <ImageView tab={t} />}
+          </Show>
+        </div>
         <Switch>
           <Match when={!activeTab()}>
             <div class="empty grow">

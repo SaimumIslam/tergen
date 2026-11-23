@@ -7,6 +7,7 @@ import { ipc } from "../ipc";
 import { type MenuItem, showMenuAt } from "../layout/Menu";
 import { project } from "../project/store";
 import { showSettings } from "../settings/screen";
+import { WorktreeBar } from "../worktree/WorktreeBar";
 import { describeExit, formatClock, formatDuration } from "./format";
 import { loadProfiles, pickableProfiles, profileById } from "./profiles";
 import {
@@ -41,7 +42,16 @@ export async function profileMenu(el: HTMLElement): Promise<void> {
     hint: p.available ? (p.isDefault ? "default" : undefined) : "not found",
     run: () => void newSession({ cwd: project()?.root, profile: p.id }),
   }));
-  items.push({ separator: true }, { label: "Edit Profiles…", run: () => showSettings("profiles") });
+  items.push(
+    { separator: true },
+    {
+      label: "New Session in Worktree…",
+      disabled: !registry.isRunnable("session.newInWorktree"),
+      run: () => registry.execute("session.newInWorktree"),
+    },
+    { separator: true },
+    { label: "Edit Profiles…", run: () => showSettings("profiles") },
+  );
   showMenuAt(el, items);
 }
 
@@ -137,11 +147,14 @@ function Tab(props: { session: Session }) {
         s().attention
           ? `${sessionName(s())} ${s().attention?.message}`
           : s().command
-            ? `${s().command}\n${s().cwd ?? ""}`
+            ? `${s().command}\n${s().cwd ?? ""}${s().worktree ? `\nworktree ${s().worktree?.branch}` : ""}`
             : sessionName(s())
       }
     >
       <span class={statusClass(s())} />
+      <Show when={s().worktree}>
+        <span class="glyph-branch session-worktree" title={s().worktree?.branch} />
+      </Show>
       <Show when={s().attention}>
         <span class="attention-badge" role="img" aria-label="Needs attention" />
       </Show>
@@ -393,6 +406,9 @@ function TerminalHost(props: { session: Session }) {
             ×
           </button>
         </div>
+      </Show>
+      <Show when={props.session.worktree}>
+        {(w) => <WorktreeBar worktree={w()} visible={visible()} />}
       </Show>
       <Show when={props.session.status === "running"}>
         <PlanCard session={props.session} />

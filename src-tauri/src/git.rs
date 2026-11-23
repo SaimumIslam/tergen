@@ -11,6 +11,7 @@ use tauri::State;
 use tergen_core::discards::{new_id, Discard, DiscardKind, DiscardStore};
 use tergen_core::git::{self, Discarded, FileDiff, Git, GitError, Repo, Status};
 use tergen_core::workspace;
+use tergen_core::worktree;
 
 /// Untracked files up to this size are copied before going to the trash, so
 /// the discard can be undone without digging in the trash.
@@ -19,6 +20,7 @@ const KEEP_UNTRACKED_BYTES: u64 = 20 * 1024 * 1024;
 pub(crate) struct Ctx {
     pub(crate) root: PathBuf,
     git_path: Option<String>,
+    worktree_folder: Option<String>,
     discards: Arc<DiscardStore>,
 }
 
@@ -30,8 +32,12 @@ pub(crate) fn ctx(state: &AppState) -> IpcResult<Ctx> {
         .as_ref()
         .map(|p| p.root.clone())
         .ok_or_else(|| IpcError::Invalid("No project is open.".into()))?;
-    let git_path = state.settings.lock().unwrap().settings().git_path.clone();
-    Ok(Ctx { root, git_path, discards: state.discards.clone() })
+    let (git_path, worktree_folder) = {
+        let store = state.settings.lock().unwrap();
+        let s = store.settings();
+        (s.git_path.clone(), s.git_worktree_folder.clone())
+    };
+    Ok(Ctx { root, git_path, worktree_folder, discards: state.discards.clone() })
 }
 
 impl Ctx {
@@ -418,4 +424,105 @@ pub fn git_clone_cancel() {
     if let Some(stop) = CLONE_STOP.lock().unwrap().as_ref() {
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
     }
+}
+
+// ---------- worktree sessions (Phase 11) ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeList {
+    worktrees: Vec<worktree::Worktree>,
+    /// Folder new worktrees go in.
+    parent: String,
+    /// Current branch, for "based on".
+    branch: Option<String>,
+}
+
+#[tauri::command]
+pub async fn worktree_list(state: State<'_, AppState>) -> IpcResult<WorktreeList> {
+    let c = ctx(&state)?;
+    blocking(move || {
+        let repo = c.repo()?;
+        let parent = worktree::default_parent(&repo, c.worktree_folder.as_deref());
+        let branch = repo.status().ok().and_then(|s| s.branch.head);
+        Ok(WorktreeList {
+            worktrees: worktree::list(&repo)?,
+            parent: parent.to_string_lossy().to_string(),
+            branch,
+        })
+    })
+    .await
+}
+
+/// A free name for a new worktree, from a wish like the session's name.
+#[tauri::command]
+pub async fn worktree_suggest(name: String, state: State<'_, AppState>) -> IpcResult<String> {
+    let c = ctx(&state)?;
+    blocking(move || {
+        let repo = c.repo()?;
+        let parent = worktree::default_parent(&repo, c.worktree_folder.as_deref());
+        Ok(worktree::unique_name(&repo, &parent, &name))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn worktree_create(
+    name: String,
+    state: State<'_, AppState>,
+) -> IpcResult<worktree::Worktree> {
+    let c = ctx(&state)?;
+    blocking(move || {
+        let repo = c.repo()?;
+        let parent = worktree::default_parent(&repo, c.worktree_folder.as_deref());
+        Ok(worktree::create(&repo, &parent, &name)?)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn worktree_status(
+    path: String,
+    state: State<'_, AppState>,
+) -> IpcResult<worktree::WorktreeStatus> {
+    let c = ctx(&state)?;
+    blocking(move || Ok(worktree::status(&c.repo()?, &path)?)).await
+}
+
+#[tauri::command]
+pub async fn worktree_bring(
+    path: String,
+    state: State<'_, AppState>,
+) -> IpcResult<worktree::BringResult> {
+    let c = ctx(&state)?;
+    blocking(move || Ok(worktree::bring(&c.repo()?, &path)?)).await
+}
+
+#[tauri::command]
+pub async fn worktree_remove(
+    path: String,
+    force: bool,
+    delete_branch: bool,
+    state: State<'_, AppState>,
+) -> IpcResult<()> {
+    let c = ctx(&state)?;
+    blocking(move || Ok(worktree::remove(&c.repo()?, &path, force, delete_branch)?)).await
+}
+
+/// Show a tergen worktree's folder in the file manager (only paths git lists).
+#[tauri::command]
+pub async fn worktree_reveal(
+    path: String,
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> IpcResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let c = ctx(&state)?;
+    let known = blocking(move || {
+        let repo = c.repo()?;
+        Ok(worktree::list(&repo)?.into_iter().find(|w| w.path == path && !w.missing))
+    })
+    .await?;
+    let w = known.ok_or_else(|| IpcError::NotFound("That worktree no longer exists.".into()))?;
+    app.opener().reveal_item_in_dir(w.path).map_err(|e| IpcError::Internal(e.to_string()))
 }

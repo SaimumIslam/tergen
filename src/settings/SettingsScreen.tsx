@@ -393,6 +393,13 @@ const ROWS: RowDef[] = [
     ),
   },
   {
+    section: "git",
+    key: "git.worktreeFolder",
+    label: "Worktree folder",
+    hint: "Where worktree sessions check out their branch. Empty = <repo>.worktrees next to the repository.",
+    control: () => <TextField k="git.worktreeFolder" nullable placeholder="<repo>.worktrees" />,
+  },
+  {
     section: "updates",
     key: "update.check",
     label: "Check for updates",

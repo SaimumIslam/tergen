@@ -9,7 +9,15 @@ import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { platform, showToast, terminalVisible } from "../app/state";
 import { openFile } from "../editor/tabs";
-import { EVENTS, errorMessage, ipc, isIpcError, listen, type SessionExit } from "../ipc";
+import {
+  EVENTS,
+  errorMessage,
+  ipc,
+  isIpcError,
+  listen,
+  type SessionExit,
+  type Worktree,
+} from "../ipc";
 import { project } from "../project/store";
 import { settings } from "../settings/store";
 import { activeTheme } from "../theme/active";
@@ -46,6 +54,8 @@ export interface Session {
   restoredFrom?: { at: number };
   /** Bell or OSC 9/777 while the session wasn't being looked at (§3.4). */
   attention?: { message: string; at: number };
+  /** Runs in its own git worktree (Phase 11): branch and checkout. */
+  worktree?: Worktree;
 }
 
 export const sessionName = (s: Session): string => s.customName || s.defaultName;
@@ -213,7 +223,13 @@ createRoot(() =>
  * `restoredAt` is given: then it waits for Start (design 1d).
  */
 export function newSession(
-  opts: { cwd?: string; profile?: string; customName?: string; restoredAt?: number } = {},
+  opts: {
+    cwd?: string;
+    profile?: string;
+    customName?: string;
+    restoredAt?: number;
+    worktree?: Worktree;
+  } = {},
 ): string {
   const profileId = opts.profile ?? "shell";
   const profile = shortName(profileById(profileId), profileId === "shell" ? "Shell" : profileId);
@@ -229,8 +245,9 @@ export function newSession(
       defaultName: nextDefaultName(profile, taken),
       customName: opts.customName,
       status: restored ? "idle" : "starting",
-      cwd: opts.cwd,
-      startCwd: restored ? opts.cwd : undefined,
+      cwd: opts.worktree?.cwd ?? opts.cwd,
+      startCwd: restored || opts.worktree ? (opts.worktree?.cwd ?? opts.cwd) : undefined,
+      worktree: opts.worktree,
       restoredFrom: restored ? { at: opts.restoredAt as number } : undefined,
     },
   ]);
@@ -421,7 +438,16 @@ export function restartSession(id: string): void {
  * Close a tab. A running session with a busy foreground program (anything
  * but the idle shell) asks first, unless `force`.
  */
-export async function closeSession(id: string, force = false): Promise<void> {
+const closedListeners = new Set<(s: Session, quiet: boolean) => void>();
+
+/** Called after a session's tab is gone (worktree sessions offer cleanup). */
+export function onSessionClosed(fn: (s: Session, quiet: boolean) => void): () => void {
+  closedListeners.add(fn);
+  return () => closedListeners.delete(fn);
+}
+
+/** `quiet`: the project is closing; nothing to ask about afterwards. */
+export async function closeSession(id: string, force = false, quiet = false): Promise<void> {
   const s = find(id);
   if (!s) return;
   if (!force && s.status === "running" && s.backendId !== undefined) {
@@ -448,8 +474,10 @@ export async function closeSession(id: string, force = false): Promise<void> {
     const next = list[idx + 1] ?? list[idx - 1];
     setActiveId(next?.id ?? null);
   }
+  const closed = { ...s };
   setStore("sessions", (l) => l.filter((x) => x.id !== id));
   disposeRuntime(id);
+  for (const fn of closedListeners) fn(closed, quiet);
   if (backendId !== undefined) {
     ipc.sessionClose(backendId).catch((e) => showToast(errorMessage(e), "error"));
   }

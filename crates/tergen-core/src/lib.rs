@@ -18,3 +18,4 @@ pub mod settings;
 pub mod shell_env;
 pub mod watcher;
 pub mod workspace;
+pub mod worktree;

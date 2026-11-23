@@ -1,5 +1,6 @@
 import { setPaletteOpen, setPaletteQuery } from "../app/state";
 import type { Command } from "../commands/registry";
+import { defaultMode, viewerFor } from "../viewers/kinds";
 import {
   activeTab,
   closeTab,
@@ -7,8 +8,10 @@ import {
   editorView,
   openFind,
   saveTab,
+  setViewMode,
   tabs,
   togglePin,
+  viewMode,
 } from "./tabs";
 
 const textTab = () => activeTab()?.kind === "text";
@@ -80,6 +83,34 @@ export const editorCommands: Command[] = [
     title: "Replace",
     enabled: () => textTab() && !activeTab()?.readOnly,
     run: () => openFind(true),
+  },
+  {
+    id: "editor.togglePreview",
+    category: "View",
+    title: "Toggle Preview / Source",
+    enabled: () => {
+      const t = activeTab();
+      return !!t && !!viewMode(t);
+    },
+    run: () => {
+      const t = activeTab();
+      const kind = t ? viewerFor(t.path) : null;
+      if (!t || !kind) return;
+      setViewMode(t.id, viewMode(t) === "source" ? defaultMode(kind) : "source");
+    },
+  },
+  {
+    id: "editor.previewToSide",
+    category: "View",
+    title: "Open Preview to the Side",
+    enabled: () => {
+      const t = activeTab();
+      return !!t && viewerFor(t.path) === "markdown" && t.kind === "text";
+    },
+    run: () => {
+      const t = activeTab();
+      if (t) setViewMode(t.id, viewMode(t) === "split" ? "source" : "split");
+    },
   },
   {
     id: "editor.goToLine",

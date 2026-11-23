@@ -48,6 +48,8 @@ interface SavedSession {
   profile: string;
   name?: string;
   cwd?: string;
+  /** Worktree checkout the session ran in (Phase 11). */
+  worktree?: string;
 }
 
 interface SavedState {
@@ -146,15 +148,24 @@ export async function openProject(path: string): Promise<boolean> {
     await loadProfiles();
     const last = saved?.sessions;
     if (settings()["sessions.restore"] === "ask" && last?.list.length) {
+      // Worktree sessions come back in their worktree if it's still there.
+      const trees = last.list.some((x) => x.worktree)
+        ? await ipc
+            .worktreeList()
+            .then((r) => r.worktrees)
+            .catch(() => [])
+        : [];
       // Last run's tabs come back waiting for Start; nothing runs on its own.
-      const ids = last.list.map((x) =>
-        newSession({
-          cwd: x.cwd ?? info.root,
+      const ids = last.list.map((x) => {
+        const worktree = trees.find((w) => w.path === x.worktree && !w.missing);
+        return newSession({
+          cwd: x.worktree && !worktree ? info.root : (x.cwd ?? info.root),
           profile: x.profile,
           customName: x.name,
           restoredAt: last.at,
-        }),
-      );
+          worktree,
+        });
+      });
       const active = ids[last.active] ?? ids[0];
       if (active) activateSession(active);
     } else {
@@ -194,7 +205,7 @@ export async function closeProject(): Promise<boolean> {
   }
   await persistNow();
   if (!(await closeAllTabs())) return false;
-  for (const s of [...sessions()]) await closeSession(s.id, true);
+  for (const s of [...sessions()]) await closeSession(s.id, true, true);
   clearTree();
   setGitProject(false);
   clearBaselines();
@@ -218,6 +229,7 @@ function snapshot(): SavedState {
         profile: s.profileId,
         name: s.customName,
         cwd: s.startCwd ?? s.cwd,
+        worktree: s.worktree?.path,
       })),
       active: Math.max(
         0,

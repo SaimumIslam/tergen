@@ -147,6 +147,18 @@ For inspection and quick fixes, not heavy development.
 - Binary files are detected and not opened as text.
 - UTF-8 only in V1; non-UTF-8 files open read-only with a notice.
 
+### 7.1 Viewers (V2)
+Some files read better as something other than text. A bar above the editor switches views; the source stays one click (or `Cmd+Shift+V`) away, and the views read the editor's live text, so agent writes and your edits show up as they happen.
+
+| File | View | What it shows |
+|---|---|---|
+| Markdown (`.md`) | Preview / Split / Source | Rendered CommonMark + GFM (tables, task lists, strikethrough). Raw HTML goes through an allowlist; nothing in the file can run script. Project images load; remote images are not fetched (no network requests from opening a file) and show as a link. Relative links open in the editor, `#L12` jumps to the line. Double-click a block to edit it. |
+| JSON (`.json`, `.jsonc`) | Tree / Source | Collapsible tree with JSON paths; Copy path / value; Format, Minify, Sort keys as one undoable edit (numbers written back exactly as typed). Comments and trailing commas are accepted (JSONC) but switch the rewrites off. Invalid JSON shows where it fails. |
+| GitHub Actions workflow (`.github/workflows/*.yml`, also Gitea / Forgejo) | Pipeline / Source | Triggers, jobs laid out by `needs`, each job's steps; click to jump to the line, *Send to agent* inserts a reference. No run history (that needs the hosting API, §15). |
+| Dockerfile (`Dockerfile`, `Containerfile`, `*.Dockerfile`) | Layers / Source | Stages and instructions, final base, ports, command, user; hints for unpinned base images and root containers. |
+| `.env` files | Variables / Source | Keys with their comments; secret-looking values masked until revealed; empty values flagged; *Copy as .env.example*. |
+| Images (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO) and SVG | Image (SVG: Preview / Source) | Fit / 1:1 / zoom (`Cmd`/`Ctrl` + wheel), checker / dark / light background, size and dimensions; *Send to agent* inserts the path. SVG renders as an image, so its scripts never run. |
+
 ---
 
 ## 8. Git Review
@@ -193,6 +205,15 @@ The diff view is read-only, so single-key actions are safe there:
 **Commit:** a message box under the changes list commits the staged changes (`⌘↵`) with your git config and hooks; a refused commit shows the hook's output. *✦ Draft* asks your agent CLI (headless, read-only) for a message from the staged diff, which you edit before committing.
 
 **Not in scope:** commit history, branches, merge conflict resolution, push/pull, PRs.
+
+### 8.5 Worktree Sessions (V2)
+Several agents can work at once without stepping on each other: *New Session in Worktree…* (session ▾ menu or command palette) starts an agent on its own branch `tergen/<name>` in its own checkout, by default `<repo>.worktrees/<name>` next to the repository (`git.worktreeFolder` moves it).
+
+- The session's tab shows a branch mark; a bar above its terminal shows how many files differ from where it started and how many commits it made (checked every few seconds while it's on screen).
+- **Bring changes into project** applies everything the worktree changed since it started — committed or not, new files included — to the project as **unstaged changes**, so the Changes panel, hunk staging, discard and undo work on them as usual. If the project moved on and the patch doesn't apply cleanly, git merges it three-way (clean parts staged, conflicts marked in the files). The worktree's own index and branch are never touched.
+- Closing the session keeps the worktree (a toast offers *Remove…*); worktrees are listed in the dialog to start a new session in, and restored sessions come back in theirs. *Remove* asks first and says what would be lost; it can keep or delete the branch.
+- A project that is a subfolder of the repository only brings that subfolder's changes.
+- Requires a repository with at least one commit.
 
 ---
 
@@ -248,6 +269,7 @@ No language servers, autocomplete, or diagnostics in V1.
 | Open Git changes | `Cmd+Shift+G` | `Ctrl+Shift+G` | Global |
 | Settings | `Cmd+,` | `Ctrl+,` | Global |
 | Find in files | `Cmd+Shift+F` | `Ctrl+Shift+F` | Global |
+| Toggle preview / source (viewers, §7.1) | `Cmd+Shift+V` | `Ctrl+Shift+V` | Editor |
 | Save | `Cmd+S` | `Ctrl+S` | Editor |
 | Find / replace | `Cmd+F` / `Cmd+Alt+F` | `Ctrl+F` / `Ctrl+H` | Editor |
 | Go to line | `Cmd+L` | `Ctrl+G` | Editor |
@@ -374,8 +396,8 @@ On reopening a project:
 ### V2 — only after the core is validated
 - Custom theme files
 - Optional language intelligence (opt-in LSP)
-- Git worktree per agent session (parallel agents on separate checkouts)
-- Markdown preview
+- ✅ Git worktree per agent session (parallel agents on separate checkouts, §8.5)
+- ✅ Markdown preview, JSON tree, workflow / Dockerfile / `.env` / image viewers (§7.1)
 - Deeper agent integration only where agents expose stable interfaces
 
 ---

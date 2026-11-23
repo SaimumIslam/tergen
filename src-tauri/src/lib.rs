@@ -110,6 +110,7 @@ pub fn run() {
             project::fs_reveal,
             project::fs_open_external,
             project::fs_read_text,
+            project::fs_read_bytes,
             project::fs_write_text,
             project::quick_open_search,
             project::search_text,
@@ -135,6 +136,13 @@ pub fn run() {
             git::git_clone_name,
             git::git_clone,
             git::git_clone_cancel,
+            git::worktree_list,
+            git::worktree_suggest,
+            git::worktree_create,
+            git::worktree_status,
+            git::worktree_bring,
+            git::worktree_remove,
+            git::worktree_reveal,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build tergen");

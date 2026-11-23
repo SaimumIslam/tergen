@@ -37,6 +37,7 @@ export interface Settings {
   "watcher.exclude": string[];
   "git.path": string | null;
   "git.commitAgent": string | null;
+  "git.worktreeFolder": string | null;
   "update.check": boolean;
 }
 
@@ -93,5 +94,6 @@ export const DEFAULT_SETTINGS: Settings = {
   ],
   "git.path": null,
   "git.commitAgent": null,
+  "git.worktreeFolder": null,
   "update.check": true,
 };

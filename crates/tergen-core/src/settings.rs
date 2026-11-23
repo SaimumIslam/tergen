@@ -132,6 +132,10 @@ pub struct Settings {
     #[serde(rename = "git.commitAgent")]
     pub git_commit_agent: Option<String>,
 
+    /// Folder for worktree sessions; `null` = `<repo>.worktrees` next to the repository.
+    #[serde(rename = "git.worktreeFolder")]
+    pub git_worktree_folder: Option<String>,
+
     /// Look for a new release at startup and every few hours (release builds only).
     #[serde(rename = "update.check")]
     pub update_check: bool,
@@ -180,6 +184,7 @@ impl Default for Settings {
             .to_vec(),
             git_path: None,
             git_commit_agent: None,
+            git_worktree_folder: None,
             update_check: true,
         }
     }
@@ -248,6 +253,9 @@ pub const DEFAULT_SETTINGS_FILE: &str = r#"// tergen settings. Changes apply as 
   // Agent that drafts commit messages: "claude", "codex", "gemini", "opencode".
   // null = the default profile's agent if it can, else the first one found.
   "git.commitAgent": null,
+  // Where "New Session in Worktree" puts its checkouts. null = a "<repo>.worktrees"
+  // folder next to the repository.
+  "git.worktreeFolder": null,
 
   // Check GitHub Releases for a new tergen version (startup, then every 6 hours).
   // Nothing is downloaded until you choose to. Release builds only.

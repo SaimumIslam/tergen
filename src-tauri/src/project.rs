@@ -278,6 +278,18 @@ pub async fn fs_read_text(
     blocking(move || Ok(workspace::read_text(&root, &path)?)).await
 }
 
+/// Raw bytes of a project file for the image viewer, sent as a binary IPC
+/// response (no JSON array of numbers).
+#[tauri::command]
+pub async fn fs_read_bytes(
+    path: String,
+    state: State<'_, AppState>,
+) -> IpcResult<tauri::ipc::Response> {
+    let root = root(&state)?;
+    let bytes = blocking(move || Ok(workspace::read_bytes(&root, &path)?)).await?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WriteRequest {

@@ -57,6 +57,33 @@ export interface SessionExit {
   signal: string | null;
 }
 
+/** A tergen worktree session's checkout (branch `tergen/<name>`). */
+export interface Worktree {
+  name: string;
+  branch: string;
+  /** Top of the checkout. */
+  path: string;
+  /** The project folder inside it: where sessions start. */
+  cwd: string;
+  head: string | null;
+  base: string | null;
+  baseBranch: string | null;
+  missing: boolean;
+}
+
+export interface WorktreeStatus {
+  uncommitted: number;
+  commits: number;
+  /** Project paths that differ from where it started. */
+  files: string[];
+}
+
+export interface BringResult {
+  files: string[];
+  threeWay: boolean;
+  message: string;
+}
+
 export interface ProjectInfo {
   root: string;
   name: string;
@@ -445,6 +472,18 @@ export const ipc = {
   },
   gitCloneCancel: (): Promise<void> => (inTauri ? call("git_clone_cancel") : Promise.resolve()),
 
+  // ---------- worktree sessions ----------
+
+  worktreeList: (): Promise<{ worktrees: Worktree[]; parent: string; branch: string | null }> =>
+    call("worktree_list"),
+  worktreeSuggest: (name: string): Promise<string> => call("worktree_suggest", { name }),
+  worktreeCreate: (name: string): Promise<Worktree> => call("worktree_create", { name }),
+  worktreeStatus: (path: string): Promise<WorktreeStatus> => call("worktree_status", { path }),
+  worktreeBring: (path: string): Promise<BringResult> => call("worktree_bring", { path }),
+  worktreeRemove: (path: string, force: boolean, deleteBranch: boolean): Promise<void> =>
+    call("worktree_remove", { path, force, deleteBranch }),
+  worktreeReveal: (path: string): Promise<void> => call("worktree_reveal", { path }),
+
   // ---------- files ----------
 
   listDir: (path: string): Promise<DirEntry[]> => call("fs_list_dir", { path }),
@@ -457,6 +496,9 @@ export const ipc = {
   openExternal: (path: string): Promise<void> => call("fs_open_external", { path }),
   readText: (source: FileSource, path: string): Promise<FileContent> =>
     call("fs_read_text", { source, path }),
+  /** Raw bytes of a project file (image viewer); refuses files over 64 MB. */
+  readBytes: async (path: string): Promise<Uint8Array> =>
+    new Uint8Array(await call<ArrayBuffer>("fs_read_bytes", { path })),
   writeText: (request: {
     source: FileSource;
     path: string;

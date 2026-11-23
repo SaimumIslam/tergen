@@ -15,6 +15,8 @@ pub enum FsError {
     NotFound(String),
     #[error("could not move {0} to the trash: {1}")]
     Trash(String, String),
+    #[error("{0} is too large to show ({1} bytes)")]
+    TooLarge(String, u64),
     #[error("{0}")]
     Io(#[from] std::io::Error),
 }
@@ -324,6 +326,22 @@ pub fn read_text(root: &Path, rel: &str) -> Result<FileContent, FsError> {
 }
 
 /// Editor text (lines joined with `\n`) as bytes in the file's original format.
+/// Largest file `read_bytes` hands to a viewer (images).
+pub const MAX_VIEW_BYTES: u64 = 64 * 1024 * 1024;
+
+/// A project file's raw bytes, for viewers that don't show text (images).
+pub fn read_bytes(root: &Path, rel: &str) -> Result<Vec<u8>, FsError> {
+    let path = resolve(root, rel)?;
+    let meta = std::fs::metadata(&path).map_err(|_| FsError::NotFound(rel.into()))?;
+    if !meta.is_file() {
+        return Err(FsError::NotFound(rel.into()));
+    }
+    if meta.len() > MAX_VIEW_BYTES {
+        return Err(FsError::TooLarge(rel.into(), meta.len()));
+    }
+    Ok(std::fs::read(&path)?)
+}
+
 pub fn encode_text(content: &str, line_ending: LineEnding, bom: bool) -> Vec<u8> {
     let normalized = content.replace("\r\n", "\n");
     let text = match line_ending {
@@ -479,6 +497,26 @@ mod tests {
         assert_eq!(std::fs::read_to_string(r.join("run.sh")).unwrap(), "echo bye\n");
         let mode = std::fs::metadata(r.join("run.sh")).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o755);
+    }
+
+    #[test]
+    fn reads_bytes_inside_the_project_only() {
+        let d = project();
+        let r = d.path();
+        std::fs::write(r.join("a.png"), [0x89, b'P', b'N', b'G', 0]).unwrap();
+        assert_eq!(read_bytes(r, "a.png").unwrap(), vec![0x89, b'P', b'N', b'G', 0]);
+        assert!(matches!(read_bytes(r, "../x"), Err(FsError::OutsideRoot(_))));
+        assert!(matches!(read_bytes(r, "missing.png"), Err(FsError::NotFound(_))));
+        assert!(matches!(read_bytes(r, "src"), Err(FsError::NotFound(_))));
+        assert!(matches!(read_bytes(r, "/etc/hosts"), Err(FsError::OutsideRoot(_))));
+        // Empty files are fine; files over the limit are refused (sparse, so cheap).
+        std::fs::write(r.join("empty.png"), b"").unwrap();
+        assert!(read_bytes(r, "empty.png").unwrap().is_empty());
+        let big = std::fs::File::create(r.join("big.png")).unwrap();
+        big.set_len(MAX_VIEW_BYTES + 1).unwrap();
+        assert!(
+            matches!(read_bytes(r, "big.png"), Err(FsError::TooLarge(_, n)) if n == MAX_VIEW_BYTES + 1)
+        );
     }
 
     #[test]

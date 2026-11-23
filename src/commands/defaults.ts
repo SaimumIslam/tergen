@@ -39,6 +39,7 @@ const ROWS: Row[] = [
   ["editor.find", "cmd+f", "ctrl+f", "editor"],
   ["editor.replace", "cmd+alt+f", "ctrl+h", "editor"],
   ["editor.goToLine", "cmd+l", "ctrl+g", "editor"],
+  ["editor.togglePreview", "cmd+shift+v", "ctrl+shift+v", "editor"],
   ["agent.sendSelection", "cmd+enter", "ctrl+enter", "editor"],
   ["agent.sendPath", "cmd+shift+enter", "ctrl+shift+enter", "editor"],
   // Explorer

@@ -1,6 +1,8 @@
 import { showToast } from "../app/state";
 import type { Command } from "../commands/registry";
+import { gitState } from "../git/store";
 import { project } from "../project/store";
+import { bringChanges, openWorktreeDialog, removeWorktree } from "../worktree/store";
 import { defaultProfile } from "./profiles";
 import {
   activeSession,
@@ -62,6 +64,33 @@ export const terminalCommands: Command[] = [
     title: "Move Session Right",
     enabled: () => sessions().length > 1,
     run: () => moveActive(1),
+  },
+  {
+    id: "session.newInWorktree",
+    category: "Terminal",
+    title: "New Session in Worktree…",
+    enabled: () => !!project() && gitState()?.state === "repo",
+    run: openWorktreeDialog,
+  },
+  {
+    id: "session.bringWorktree",
+    category: "Terminal",
+    title: "Bring Worktree Changes into Project",
+    enabled: () => !!activeSession()?.worktree,
+    run: () => {
+      const w = activeSession()?.worktree;
+      if (w) void bringChanges(w);
+    },
+  },
+  {
+    id: "session.removeWorktree",
+    category: "Terminal",
+    title: "Remove Session's Worktree…",
+    enabled: () => !!activeSession()?.worktree,
+    run: () => {
+      const w = activeSession()?.worktree;
+      if (w) void removeWorktree(w);
+    },
   },
   {
     id: "session.newShell",

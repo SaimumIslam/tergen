@@ -32,6 +32,7 @@ import { TerminalPane } from "./terminal/TerminalPane";
 import { applyTheme } from "./theme";
 import { activeTheme } from "./theme/active";
 import { startUpdateChecks } from "./updates/store";
+import { WorktreeDialog } from "./worktree/WorktreeDialog";
 
 registerBuiltinCommands();
 
@@ -130,6 +131,7 @@ export function App() {
       <ConfirmClose />
       <HunkNote />
       <DragHint />
+      <WorktreeDialog />
       <AskDialog />
       <MenuHost />
       <Toasts />

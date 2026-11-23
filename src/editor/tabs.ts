@@ -18,6 +18,7 @@ import {
 } from "../ipc";
 import { ask } from "../layout/Confirm";
 import { settings, snapshot } from "../settings/store";
+import { defaultMode, imageType, showsSource, viewerFor } from "../viewers/kinds";
 import { detectIndent, type Indent } from "./indent";
 import { type LanguageInfo, languageFor } from "./languages";
 
@@ -50,6 +51,8 @@ export type TabKind =
   | "binary"
   | "tooLarge"
   | "error"
+  /** A raster image, shown by the image viewer (bytes read there). */
+  | "image"
   /** A git diff of `path` (features.md §8.3); never edited, never saved. */
   | "diff";
 
@@ -82,6 +85,10 @@ export interface Tab {
    * `baseline`) changes since a session baseline (features.md §8.2).
    */
   diff: { staged: boolean; baseline?: string } | null;
+  /** Viewer mode picked for this tab (Preview / Source…); null = the default. */
+  view: string | null;
+  /** Bumped whenever the text (or, for images, the file) changes; viewers re-read on it. */
+  rev: number;
   lastActive: number;
 }
 
@@ -158,10 +165,10 @@ function onViewUpdate(u: import("@codemirror/view").ViewUpdate) {
   if (u.docChanged) {
     const saved = savedDocs.get(id);
     const dirty = !saved?.eq(u.state.doc);
-    if (find(id)?.dirty !== dirty)
-      update(id, (t) => {
-        t.dirty = dirty;
-      });
+    update(id, (t) => {
+      t.dirty = dirty;
+      t.rev++;
+    });
   }
   if (u.docChanged || u.selectionSet || u.focusChanged) publishCursor(u.state);
   // Every hunk kept or taken: the compare is done.
@@ -278,13 +285,33 @@ function newTab(source: FileSource, path: string, kind: TabKind = "loading"): Ta
     conflict: false,
     comparing: false,
     diff: null,
+    view: null,
+    rev: 0,
     lastActive: 0,
   };
 }
 
-async function load(id: string): Promise<void> {
+/** Loads in flight, so callers that need the text can wait for it. */
+const loading = new Map<string, Promise<void>>();
+
+function load(id: string): Promise<void> {
+  const running = loading.get(id);
+  if (running) return running;
+  const p = loadNow(id).finally(() => loading.delete(id));
+  loading.set(id, p);
+  return p;
+}
+
+async function loadNow(id: string): Promise<void> {
   const tab = find(id);
   if (!tab) return;
+  if (tab.source === "project" && imageType(tab.path)) {
+    update(id, (t) => {
+      t.kind = "image";
+      t.rev++;
+    });
+    return;
+  }
   update(id, (t) => {
     t.kind = "loading";
   });
@@ -340,6 +367,7 @@ async function load(id: string): Promise<void> {
     t.indent = indent;
     t.language = lang?.name ?? null;
     t.dirty = false;
+    t.rev++;
   });
   if (activeTabId() === id) showInView(id);
   if (lang) void loadLanguage(id, lang);
@@ -376,7 +404,11 @@ export async function openFile(path: string, opts: OpenOptions = {}): Promise<vo
   }
   await activateTab(tab.id, opts.focus ?? true);
   enforceTabLimit();
-  if (opts.line) goToLine(opts.line, opts.col, opts.length);
+  if (opts.line) {
+    // A line means the text: leave a preview for the source.
+    showSource(tab.id);
+    goToLine(opts.line, opts.col, opts.length);
+  }
 }
 
 /** Open next to the active tab, like most editors. */
@@ -422,6 +454,7 @@ export async function activateTab(id: string, focus = true): Promise<void> {
   setActiveTabId(id);
   // Errors are retried: the file may exist again (e.g. an agent re-created it).
   if (tab.kind === "unloaded" || tab.kind === "error") await load(id);
+  else if (tab.kind === "loading") await loading.get(id);
   showInView(id);
   if (focus && view && viewTab === id) view.focus();
 }
@@ -641,6 +674,14 @@ async function syncOnce(id: string): Promise<void> {
     resync.add(id);
     return;
   }
+  if (before.kind === "image") {
+    // The viewer re-reads the file.
+    update(id, (t) => {
+      t.rev++;
+      t.deleted = false;
+    });
+    return;
+  }
   let content: FileContent;
   try {
     content = await ipc.readText(before.source, before.path);
@@ -720,6 +761,7 @@ function replaceDoc(id: string, next: Text, content: TextContent) {
   update(id, (t) => {
     applyMeta(t, content);
     t.dirty = false;
+    if (id !== viewTab) t.rev++;
   });
 }
 
@@ -850,6 +892,7 @@ export function goToLine(line: number, col = 1, length = 0): void {
 
 export function openFind(replace: boolean): void {
   if (!view || !viewTab) return;
+  showSource(viewTab);
   E().openSearchPanel(view);
   if (replace) {
     queueMicrotask(() => {
@@ -866,7 +909,7 @@ export function lineCount(): number {
 // ---------- persistence ----------
 
 export interface SavedTabs {
-  tabs: { source: FileSource; path: string; pinned: boolean }[];
+  tabs: { source: FileSource; path: string; pinned: boolean; view?: string | null }[];
   active: string | null;
 }
 
@@ -876,7 +919,7 @@ export function serializeTabs(): SavedTabs {
   return {
     tabs: store.tabs
       .filter((t) => !t.diff)
-      .map((t) => ({ source: t.source, path: t.path, pinned: t.pinned })),
+      .map((t) => ({ source: t.source, path: t.path, pinned: t.pinned, view: t.view })),
     active: active && !active.diff ? tabKey(active.source, active.path) : null,
   };
 }
@@ -887,10 +930,72 @@ export function restoreTabs(saved: SavedTabs | null | undefined): void {
   const list = saved.tabs.map((t) => ({
     ...newTab(t.source, t.path, "unloaded"),
     pinned: t.pinned,
+    view: typeof t.view === "string" ? t.view : null,
   }));
   setStore("tabs", list);
   const active = list.find((t) => tabKey(t.source, t.path) === saved.active) ?? list[0];
   if (active) void activateTab(active.id, false);
+}
+
+// ---------- viewers (Markdown preview, JSON tree, …) ----------
+
+/** The viewer mode a tab is in, or null when the file has no viewer. */
+export function viewMode(t: Tab): string | null {
+  if (t.kind !== "text" || t.diff) return null;
+  const kind = viewerFor(t.path);
+  return kind ? (t.view ?? defaultMode(kind)) : null;
+}
+
+export function setViewMode(id: string, mode: string): void {
+  const t = find(id);
+  if (!t) return;
+  const kind = viewerFor(t.path);
+  update(id, (x) => {
+    x.view = kind && mode === defaultMode(kind) ? null : mode;
+  });
+}
+
+/** Make the editor visible for a tab whose viewer hides it (go to line, find). */
+export function showSource(id: string): void {
+  const t = find(id);
+  if (t?.kind !== "text") return;
+  const mode = viewMode(t);
+  if (mode && !showsSource(mode)) setViewMode(id, "source");
+}
+
+/** Show a line of the tab's text in the editor (from a viewer row). */
+export function revealLine(id: string, line: number): void {
+  showSource(id);
+  void activateTab(id).then(() => {
+    // The editor was hidden: let it lay out before scrolling.
+    requestAnimationFrame(() => {
+      view?.requestMeasure();
+      if (viewTab === id) goToLine(line);
+    });
+  });
+}
+
+/** Replace a text tab's whole document as one undoable edit (JSON Format…). */
+export function replaceText(id: string, text: string, userEvent = "input.format"): boolean {
+  const t = find(id);
+  const state = stateOf(id);
+  if (!t || !state || t.kind !== "text" || t.readOnly) return false;
+  const a = state.doc.toString();
+  if (a === text) return true;
+  const changes = E()
+    .diff(a, text, { scanLimit: 5000, timeout: 300 })
+    .map((c) => ({ from: c.fromA, to: c.toA, insert: text.slice(c.fromB, c.toB) }));
+  const spec = { changes, userEvent };
+  if (id === viewTab && view) view.dispatch(spec);
+  else {
+    const next = state.update(spec).state;
+    states.set(id, next);
+    update(id, (x) => {
+      x.dirty = !savedDocs.get(id)?.eq(next.doc);
+      x.rev++;
+    });
+  }
+  return true;
 }
 
 /** A text tab's current contents. */

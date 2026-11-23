@@ -70,6 +70,17 @@ export function sendPath(rel: string, target: Session | undefined = sendTarget()
   return send(`${text} `, text, target);
 }
 
+/** `path:12 ` (or `path:12-20 `) for a line range of a project file. */
+export function sendLines(
+  rel: string,
+  from: number,
+  to = from,
+  target: Session | undefined = sendTarget(),
+): boolean {
+  const ref = reference(pathFor(rel, target), from, to);
+  return send(`${ref} `, ref, target);
+}
+
 export async function sendContents(
   rel: string,
   target: Session | undefined = sendTarget(),
