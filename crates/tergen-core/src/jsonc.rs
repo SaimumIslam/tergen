@@ -94,6 +94,88 @@ pub fn from_str<T: serde::de::DeserializeOwned>(src: &str) -> Result<T, ParseErr
     })
 }
 
+/// Set a top-level key of a JSONC object to `value` (JSON text), keeping
+/// every comment and the rest of the formatting. Adds the key at the end when
+/// it is missing. Errors when `src` isn't an object.
+pub fn set_top_level(src: &str, key: &str, value: &str) -> Result<String, String> {
+    let clean = strip(src);
+    let b = clean.as_bytes();
+    let skip_ws = |mut i: usize| {
+        while i < b.len() && b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        i
+    };
+    let string_end = |mut i: usize| {
+        // `i` is at the opening quote; returns the index after the closing one.
+        i += 1;
+        while i < b.len() {
+            match b[i] {
+                b'\\' => i += 2,
+                b'"' => return i + 1,
+                _ => i += 1,
+            }
+        }
+        b.len()
+    };
+    let mut i = skip_ws(0);
+    if b.get(i) != Some(&b'{') {
+        return Err("settings.json must be a JSON object".into());
+    }
+    i += 1;
+    let mut last_value_end: Option<usize> = None;
+    loop {
+        i = skip_ws(i);
+        match b.get(i) {
+            None => return Err("settings.json is not closed".into()),
+            Some(b'}') => break,
+            Some(b',') => {
+                i += 1;
+                continue;
+            }
+            Some(b'"') => {}
+            Some(_) => return Err("unexpected text in settings.json".into()),
+        }
+        let key_end = string_end(i);
+        let name = &clean[i + 1..key_end.saturating_sub(1)];
+        i = skip_ws(key_end);
+        if b.get(i) != Some(&b':') {
+            return Err("expected ':' in settings.json".into());
+        }
+        let start = skip_ws(i + 1);
+        let mut j = start;
+        let mut depth = 0i32;
+        while j < b.len() {
+            match b[j] {
+                b'"' => {
+                    j = string_end(j);
+                    continue;
+                }
+                b'{' | b'[' => depth += 1,
+                b'}' | b']' if depth == 0 => break,
+                b'}' | b']' => depth -= 1,
+                b',' if depth == 0 => break,
+                _ => {}
+            }
+            j += 1;
+        }
+        let mut end = j;
+        while end > start && b[end - 1].is_ascii_whitespace() {
+            end -= 1;
+        }
+        if name == key {
+            return Ok(format!("{}{}{}", &src[..start], value, &src[end..]));
+        }
+        last_value_end = Some(end);
+        i = j;
+    }
+    let entry = format!("\"{key}\": {value}");
+    Ok(match last_value_end {
+        Some(at) => format!("{},\n  {}{}", &src[..at], entry, &src[at..]),
+        None => format!("{}\n  {}\n{}", &src[..i], entry, &src[i..]),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,5 +211,21 @@ mod tests {
     fn preserves_utf8() {
         let v: Value = from_str("{\"name\": \"Claude – Backend\" /* ünïcode */}").unwrap();
         assert_eq!(v, json!({"name": "Claude – Backend"}));
+    }
+
+    #[test]
+    fn sets_keys_keeping_comments() {
+        let src = "{\n  // Theme\n  \"theme\": \"minimal-dark\", // default\n  \"a\": [1, /* x */ 2],\n  \"s\": \"}\"\n}\n";
+        let out = set_top_level(src, "theme", "\"nord\"").unwrap();
+        assert_eq!(out, src.replace("\"minimal-dark\"", "\"nord\""));
+        let out = set_top_level(src, "a", "[]").unwrap();
+        assert!(out.contains("\"a\": [],"), "{out}");
+        let out = set_top_level(src, "new", "true").unwrap();
+        assert!(out.contains("\"s\": \"}\",\n  \"new\": true\n}"), "{out}");
+        let v: Value = from_str(&out).unwrap();
+        assert_eq!(v["new"], json!(true));
+        assert_eq!(set_top_level("{}", "k", "1").unwrap(), "{\n  \"k\": 1\n}");
+        assert_eq!(set_top_level("{\"a\": 1,}", "b", "2").unwrap(), "{\"a\": 1,\n  \"b\": 2,}");
+        assert!(set_top_level("[1]", "k", "1").is_err());
     }
 }

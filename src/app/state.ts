@@ -12,6 +12,8 @@ export const [sidebarTab, setSidebarTab] = createSignal<SidebarTab>("files");
 /** Share of the main area used by the terminal pane. */
 export const [terminalRatio, setTerminalRatio] = createSignal(0.5);
 export const [paletteOpen, setPaletteOpen] = createSignal(false);
+/** What the palette lists: files/commands/lines, or a picker (theme). */
+export const [paletteMode, setPaletteMode] = createSignal<"default" | "theme">("default");
 /** Text the palette starts with: "" files, ">" commands, ":" go to line. */
 export const [paletteQuery, setPaletteQuery] = createSignal("");
 

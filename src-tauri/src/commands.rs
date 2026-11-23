@@ -1,6 +1,7 @@
 use crate::error::{IpcError, IpcResult};
 use crate::state::AppState;
 use serde::Serialize;
+use tauri::Emitter;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 use tergen_core::settings::Snapshot;
@@ -32,6 +33,39 @@ pub fn app_ready(app: AppHandle, state: State<'_, AppState>) {
 #[tauri::command]
 pub fn settings_get(state: State<'_, AppState>) -> Snapshot {
     state.settings.lock().unwrap().snapshot()
+}
+
+/// Change one setting in `settings.json` (e.g. the theme picker), keeping
+/// the file's comments. The new snapshot is pushed like a file edit.
+#[tauri::command]
+pub fn settings_set(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    key: String,
+    value: serde_json::Value,
+) -> IpcResult<Snapshot> {
+    let snapshot = state.settings.lock().unwrap().set(&key, &value).map_err(IpcError::Invalid)?;
+    let _ = app.emit(crate::settings_watch::EVENT, snapshot.clone());
+    Ok(snapshot)
+}
+
+fn keybindings_path(state: &AppState) -> std::path::PathBuf {
+    let store = state.settings.lock().unwrap();
+    tergen_core::keybindings::path_in(store.path().parent().unwrap_or(std::path::Path::new(".")))
+}
+
+/// `keybindings.json`, parsed (the UI merges it over the defaults).
+#[tauri::command]
+pub fn keybindings_get(
+    state: State<'_, AppState>,
+) -> tergen_core::keybindings::KeybindingsSnapshot {
+    tergen_core::keybindings::load(&keybindings_path(&state))
+}
+
+/// Create the commented default `keybindings.json` if it's missing.
+#[tauri::command]
+pub fn keybindings_ensure(state: State<'_, AppState>) -> IpcResult<()> {
+    Ok(tergen_core::keybindings::ensure(&keybindings_path(&state))?)
 }
 
 /// Create `settings.json` with documented defaults if missing, then open it.

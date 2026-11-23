@@ -1,18 +1,21 @@
 import { createEffect, createMemo, createSignal, For, on, onMount, Show } from "solid-js";
 import { keymap, registry } from "../app/commands";
 import { fuzzyScore } from "../app/fuzzy";
-import { paletteQuery, platform, setPaletteOpen } from "../app/state";
+import { paletteMode, paletteQuery, platform, setPaletteMode, setPaletteOpen } from "../app/state";
 import { formatChord } from "../commands/keys";
 import { type Command, label } from "../commands/registry";
 import { activeTab, goToLine, lineCount, openFile, tabs } from "../editor/tabs";
 import { errorMessage, type FileMatch, ipc } from "../ipc";
 import { project } from "../project/store";
+import { activeThemeId, chooseTheme, setPreview, themeList } from "../theme/active";
+import type { Theme } from "../theme/schema";
 import { parseFileQuery, parseLineQuery } from "./paletteQuery";
 
 const MAX_FILES = 60;
 
 type Item =
   | { type: "command"; command: Command }
+  | { type: "theme"; theme: Theme; current: boolean }
   | { type: "file"; match: FileMatch; recent: boolean };
 
 /** Path split into name + folder, with matched characters marked. */
@@ -65,6 +68,7 @@ export function Palette() {
   const previous = document.activeElement as HTMLElement | null;
 
   const mode = () => {
+    if (paletteMode() === "theme") return "theme" as const;
     const q = query();
     if (q.startsWith(">")) return "commands" as const;
     if (q.startsWith(":")) return "line" as const;
@@ -89,7 +93,17 @@ export function Palette() {
     }),
   );
 
+  // Theme picker: the theme in effect when it opened, and live preview.
+  const startTheme = activeThemeId();
   const items = createMemo<Item[]>(() => {
+    if (mode() === "theme") {
+      const q = query().trim();
+      return themeList()
+        .map((t) => ({ t, score: fuzzyScore(q, `${t.name} ${t.type}`) }))
+        .filter((r): r is { t: Theme; score: number } => r.score !== null)
+        .sort((a, b) => (q ? b.score - a.score : 0))
+        .map((r) => ({ type: "theme", theme: r.t, current: r.t.id === startTheme }));
+    }
     if (mode() === "commands") {
       const q = query().slice(1).trim();
       return registry
@@ -123,7 +137,19 @@ export function Palette() {
     ];
   });
 
+  if (mode() === "theme") {
+    const i = themeList().findIndex((t) => t.id === startTheme);
+    setSelected(Math.max(0, i));
+  }
+  createEffect(() => {
+    if (mode() !== "theme") return;
+    const item = items()[selected()];
+    setPreview(item?.type === "theme" ? item.theme.id : null);
+  });
+
   const close = () => {
+    if (mode() === "theme") setPreview(null);
+    setPaletteMode("default");
     setPaletteOpen(false);
     previous?.focus?.();
   };
@@ -137,6 +163,13 @@ export function Palette() {
       return;
     }
     if (!item) return;
+    if (item.type === "theme") {
+      setPaletteMode("default");
+      setPaletteOpen(false);
+      previous?.focus?.();
+      void chooseTheme(item.theme.id);
+      return;
+    }
     setPaletteOpen(false);
     if (item.type === "command") {
       previous?.focus?.();
@@ -177,13 +210,24 @@ export function Palette() {
   };
 
   const placeholder = () =>
-    project()
-      ? "Search files · > commands · : go to line"
-      : "Type a command · open a folder to search files";
+    mode() === "theme"
+      ? "Select a color theme (↑↓ to preview)"
+      : project()
+        ? "Search files · > commands · : go to line"
+        : "Type a command · open a folder to search files";
 
+  // No-match state (design 6c): say what was searched and what to try next.
   const emptyText = () => {
-    if (mode() === "commands") return "No matching commands";
-    return fileInfo() ? "No matching files" : "Listing files…";
+    const q = query().replace(/^>/, "").trim();
+    if (mode() === "commands") return `No commands match “${q}”`;
+    if (mode() === "theme") return `No themes match “${q}”`;
+    return fileInfo() ? `No files match “${q}”` : "Listing files…";
+  };
+  const emptyHint = () => {
+    if (mode() === "commands") return project() ? "Remove > to search files instead." : null;
+    if (mode() === "files" && fileInfo())
+      return "Files matched by .gitignore aren't listed. Type > to search commands.";
+    return null;
   };
 
   return (
@@ -219,9 +263,25 @@ export function Palette() {
         <Show when={mode() === "files" && project() && error()}>
           <div class="palette-empty">Couldn't list files: {error()}</div>
         </Show>
-        <Show when={mode() === "commands" || (mode() === "files" && project() && !error())}>
+        <Show
+          when={
+            mode() === "commands" ||
+            mode() === "theme" ||
+            (mode() === "files" && project() && !error())
+          }
+        >
           <div ref={list} id="palette-list" class="palette-list" role="listbox">
-            <For each={items()} fallback={<div class="palette-empty">{emptyText()}</div>}>
+            <For
+              each={items()}
+              fallback={
+                <div class="palette-empty">
+                  {emptyText()}
+                  <Show when={emptyHint()}>
+                    <div class="hint">{emptyHint()}</div>
+                  </Show>
+                </div>
+              }
+            >
               {(item, i) => (
                 <div
                   id={`palette-opt-${i()}`}
@@ -237,6 +297,29 @@ export function Palette() {
                 >
                   {item.type === "command" ? (
                     <CommandRow command={item.command} />
+                  ) : item.type === "theme" ? (
+                    <>
+                      <span>
+                        {item.theme.name}
+                        <span class="muted"> · {item.theme.type}</span>
+                      </span>
+                      <span class="theme-swatches" aria-hidden="true">
+                        <For
+                          each={[
+                            item.theme.ui["bg.window"],
+                            item.theme.syntax.keyword,
+                            item.theme.syntax.string,
+                            item.theme.ui["accent.focus"],
+                            item.theme.ui["accent.attention"],
+                          ]}
+                        >
+                          {(c) => <span style={{ background: c }} />}
+                        </For>
+                        <Show when={item.current}>
+                          <span class="palette-tag">current</span>
+                        </Show>
+                      </span>
+                    </>
                   ) : (
                     <>
                       <Highlighted path={item.match.path} indices={item.match.indices} />

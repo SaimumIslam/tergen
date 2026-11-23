@@ -14,6 +14,7 @@ const ROWS: Row[] = [
   ["project.open", "cmd+o", "ctrl+shift+o"],
   ["layout.toggleTerminal", "cmd+j", "ctrl+shift+j"],
   ["session.new", "cmd+t", "ctrl+shift+t"],
+  ["session.split", "cmd+\\", "ctrl+shift+\\"],
   ["session.newWithProfile", "cmd+shift+t", "ctrl+shift+alt+t"],
   ["session.next", "cmd+shift+]", "ctrl+shift+]"],
   ["session.previous", "cmd+shift+[", "ctrl+shift+["],

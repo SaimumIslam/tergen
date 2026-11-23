@@ -20,6 +20,7 @@ export interface Settings {
   "editor.lineNumbers": boolean;
   "editor.tabLimit": number;
   "explorer.ignoredFiles": "dim" | "hide";
+  "sessions.restore": "ask" | "off";
   "terminal.fontFamily": string;
   "terminal.fontSize": number;
   "terminal.lineHeight": number;
@@ -64,6 +65,7 @@ export const DEFAULT_SETTINGS: Settings = {
   "editor.lineNumbers": true,
   "editor.tabLimit": 12,
   "explorer.ignoredFiles": "dim",
+  "sessions.restore": "ask",
   "terminal.fontFamily": "Geist Mono",
   "terminal.fontSize": 13,
   "terminal.lineHeight": 1.35,

@@ -10,6 +10,7 @@ mod project;
 mod sessions;
 mod settings_watch;
 mod state;
+mod updates;
 
 use state::AppState;
 use std::sync::atomic::AtomicU32;
@@ -29,7 +30,7 @@ pub fn run() {
     logger::init();
     shell_env::prewarm();
 
-    let app = tauri::Builder::default()
+    let app = updates::register(tauri::Builder::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
@@ -69,6 +70,11 @@ pub fn run() {
             commands::log_frontend,
             commands::settings_get,
             commands::settings_open,
+            commands::settings_set,
+            updates::update_check,
+            updates::update_install,
+            commands::keybindings_get,
+            commands::keybindings_ensure,
             sessions::session_spawn,
             sessions::session_write,
             sessions::session_resize,

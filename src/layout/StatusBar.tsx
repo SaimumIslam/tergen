@@ -1,6 +1,6 @@
 import { Match, Show, Switch } from "solid-js";
 import { UsageItem } from "../agents/UsageItem";
-import { registry } from "../app/commands";
+import { keybindingProblems, registry } from "../app/commands";
 import { activeTab, cursorInfo } from "../editor/tabs";
 import { gitState } from "../git/store";
 import { project } from "../project/store";
@@ -115,6 +115,17 @@ export function StatusBar(props: { version: string }) {
             onClick={() => registry.execute("settings.open")}
           >
             {warnings().length} settings warning{warnings().length > 1 ? "s" : ""}
+          </button>
+        </Show>
+        <Show when={keybindingProblems().length > 0}>
+          <button
+            type="button"
+            class="status-item warn"
+            title={keybindingProblems().join("\n")}
+            onClick={() => registry.execute("keybindings.open")}
+          >
+            {keybindingProblems().length} keybinding{" "}
+            {keybindingProblems().length === 1 ? "issue" : "issues"}
           </button>
         </Show>
         <span class="status-item muted">tergen {props.version}</span>

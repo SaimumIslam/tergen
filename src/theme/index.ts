@@ -1,9 +1,21 @@
 import type { Theme } from "./schema";
+import catppuccinLatte from "./themes/catppuccin-latte.json";
+import catppuccinMocha from "./themes/catppuccin-mocha.json";
+import gruvboxDark from "./themes/gruvbox-dark.json";
+import light from "./themes/light.json";
 import minimalDark from "./themes/minimal-dark.json";
+import nord from "./themes/nord.json";
+import tokyoNight from "./themes/tokyo-night.json";
 
-/** Built-in themes. Phase 9 adds the rest of the spec set. */
+/** Built-in themes (features.md §10), in picker order. */
 export const BUILTIN_THEMES: Record<string, Theme> = {
   "minimal-dark": minimalDark as Theme,
+  light: light as Theme,
+  "tokyo-night": tokyoNight as Theme,
+  "catppuccin-mocha": catppuccinMocha as Theme,
+  "catppuccin-latte": catppuccinLatte as Theme,
+  "gruvbox-dark": gruvboxDark as Theme,
+  nord: nord as Theme,
 };
 
 export const DEFAULT_THEME_ID = "minimal-dark";

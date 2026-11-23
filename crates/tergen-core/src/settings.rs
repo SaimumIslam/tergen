@@ -7,6 +7,14 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// How the explorer shows files matched by `.gitignore`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum SessionsRestore {
+    #[default]
+    Ask,
+    Off,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum IgnoredFiles {
@@ -66,6 +74,11 @@ pub struct Settings {
     #[serde(rename = "explorer.ignoredFiles")]
     pub explorer_ignored_files: IgnoredFiles,
 
+    /// Reopening a project: show last run's sessions with Start ("ask"), or
+    /// only open the default profile ("off"). Processes never auto-start.
+    #[serde(rename = "sessions.restore")]
+    pub sessions_restore: SessionsRestore,
+
     #[serde(rename = "terminal.fontFamily")]
     pub terminal_font_family: String,
     #[serde(rename = "terminal.fontSize")]
@@ -123,6 +136,7 @@ impl Default for Settings {
             editor_line_numbers: true,
             editor_tab_limit: 12,
             explorer_ignored_files: IgnoredFiles::Dim,
+            sessions_restore: SessionsRestore::Ask,
             terminal_font_family: "Geist Mono".into(),
             terminal_font_size: 13.0,
             terminal_line_height: 1.35,
@@ -178,6 +192,10 @@ pub const DEFAULT_SETTINGS_FILE: &str = r#"// tergen settings. Changes apply as 
 
   // Files matched by .gitignore in the explorer: "dim" or "hide".
   "explorer.ignoredFiles": "dim",
+
+  // Reopening a project: "ask" shows last time's sessions with a Start
+  // button (they never start on their own); "off" opens only the default profile.
+  "sessions.restore": "ask",
 
   "terminal.fontFamily": "Geist Mono",
   "terminal.fontSize": 13,
@@ -354,6 +372,21 @@ impl SettingsStore {
 
     pub fn settings(&self) -> &Settings {
         &self.current
+    }
+
+    /// Change one setting in the file (comments and formatting kept), then
+    /// reload. Refused while the file has an error, so nothing is lost.
+    pub fn set(&mut self, key: &str, value: &serde_json::Value) -> Result<Snapshot, String> {
+        self.ensure_file().map_err(|e| e.to_string())?;
+        let text = std::fs::read_to_string(&self.path).map_err(|e| e.to_string())?;
+        if let Err(e) = parse(&text) {
+            return Err(format!("settings.json has an error ({e}); fix it first."));
+        }
+        let json = serde_json::to_string(value).map_err(|e| e.to_string())?;
+        let updated = crate::jsonc::set_top_level(&text, key, &json)?;
+        parse(&updated).map_err(|e| format!("couldn't update settings.json: {e}"))?;
+        write_atomic(&self.path, updated.as_bytes()).map_err(|e| e.to_string())?;
+        Ok(self.reload())
     }
 
     /// Create the documented default file if it does not exist yet.

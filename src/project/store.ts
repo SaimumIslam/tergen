@@ -34,13 +34,28 @@ import {
   type RecentProject,
 } from "../ipc";
 import { ask } from "../layout/Confirm";
+import { settings } from "../settings/store";
 import { defaultProfile, loadProfiles } from "../terminal/profiles";
-import { closeSession, newSession, sessions } from "../terminal/sessions";
+import {
+  activate as activateSession,
+  activeId,
+  closeSession,
+  newSession,
+  sessions,
+} from "../terminal/sessions";
+
+interface SavedSession {
+  profile: string;
+  name?: string;
+  cwd?: string;
+}
 
 interface SavedState {
   version: 1;
   explorer: { expanded: string[] };
   editor: SavedTabs;
+  /** Terminal tabs at close (design 1d). Processes are never restarted. */
+  sessions?: { list: SavedSession[]; active: number; at: number };
 }
 
 const [project, setProject] = createSignal<ProjectInfo | null>(null);
@@ -125,9 +140,23 @@ export async function openProject(path: string): Promise<boolean> {
     setSidebarTab("files");
     await resetTree(saved?.explorer?.expanded ?? []);
     restoreTabs(saved?.editor);
-    // Processes are never restarted from saved state; a fresh shell starts here.
-    const profile = (await loadProfiles().then(() => defaultProfile())).id;
-    newSession({ cwd: info.root, profile });
+    await loadProfiles();
+    const last = saved?.sessions;
+    if (settings()["sessions.restore"] === "ask" && last?.list.length) {
+      // Last run's tabs come back waiting for Start; nothing runs on its own.
+      const ids = last.list.map((x) =>
+        newSession({
+          cwd: x.cwd ?? info.root,
+          profile: x.profile,
+          customName: x.name,
+          restoredAt: last.at,
+        }),
+      );
+      const active = ids[last.active] ?? ids[0];
+      if (active) activateSession(active);
+    } else {
+      newSession({ cwd: info.root, profile: defaultProfile().id });
+    }
     void loadRecents();
     document.title = `${info.name} — tergen`;
     return true;
@@ -176,7 +205,24 @@ export async function closeProject(): Promise<boolean> {
 // ---------- persistence ----------
 
 function snapshot(): SavedState {
-  return { version: 1, explorer: { expanded: expandedPaths() }, editor: serializeTabs() };
+  const list = sessions();
+  return {
+    version: 1,
+    explorer: { expanded: expandedPaths() },
+    editor: serializeTabs(),
+    sessions: {
+      list: list.map((s) => ({
+        profile: s.profileId,
+        name: s.customName,
+        cwd: s.startCwd ?? s.cwd,
+      })),
+      active: Math.max(
+        0,
+        list.findIndex((s) => s.id === activeId()),
+      ),
+      at: Date.now(),
+    },
+  };
 }
 
 async function persistNow(): Promise<void> {
@@ -197,6 +243,10 @@ createRoot(() =>
           .map((t) => `${t.source}:${t.path}:${t.pinned}`)
           .join("|"),
         serializeTabs().active,
+        sessions()
+          .map((s) => `${s.profileId}:${s.customName ?? ""}`)
+          .join("|"),
+        activeId(),
       ],
       () => {
         if (!project() || switching) return;

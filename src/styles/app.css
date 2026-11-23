@@ -698,6 +698,7 @@ kbd {
 }
 
 .terminal-slot {
+  position: relative;
   flex: 1;
   min-width: 0;
   flex-direction: column;
@@ -2919,4 +2920,83 @@ body.dragging-path * {
 .commit-failure .hint {
   margin: 0;
   font-size: 11px;
+}
+
+/* ---------- Theme picker (Phase 9) ---------- */
+
+.theme-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.theme-swatches > span:not(.palette-tag) {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.35);
+}
+
+.theme-swatches .palette-tag {
+  margin-left: 6px;
+}
+
+/* ---------- Restored sessions (design 1d) ---------- */
+
+.dot.idle {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ui-text-faint);
+}
+
+.restored-panel {
+  border-color: var(--ui-border-strong);
+}
+
+.restored-panel p {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+/* ---------- Split terminal (design 2a) ---------- */
+
+.terminal-body:has(.split-half) {
+  flex-direction: row;
+}
+
+.terminal-slot.split-half {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  border-top: 2px solid transparent;
+}
+
+.terminal-slot.split-second {
+  border-left: 1px solid var(--ui-border);
+}
+
+.terminal-slot.split-half.focused {
+  border-top-color: var(--ui-accent-focus);
+}
+
+.split-title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  font-size: 11px;
+  color: var(--ui-text-muted);
+  font-family: var(--font-ui);
+}
+
+.icon-button.active {
+  color: var(--ui-text-strong);
+  background: var(--ui-bg-active);
+}
+
+.empty-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
 }

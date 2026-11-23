@@ -12,13 +12,14 @@ import { openFile } from "../editor/tabs";
 import { EVENTS, errorMessage, ipc, isIpcError, listen, type SessionExit } from "../ipc";
 import { project } from "../project/store";
 import { settings } from "../settings/store";
-import { resolveTheme } from "../theme";
+import { activeTheme } from "../theme/active";
 import { nextDefaultName } from "./format";
 import { cwdFromOsc7, findLinks, notificationFromOsc } from "./links";
 import { profileById, shortName } from "./profiles";
 import { xtermTheme } from "./theme";
 
-export type SessionStatus = "starting" | "running" | "exited" | "failed";
+/** "idle": restored from the last run, not started yet (design 1d). */
+export type SessionStatus = "idle" | "starting" | "running" | "exited" | "failed";
 
 export interface Session {
   id: string;
@@ -41,6 +42,8 @@ export interface Session {
   error?: string;
   /** The profile's command isn't on PATH (designs 2e / 6a). */
   notFound?: boolean;
+  /** Restored from the last run: when tergen closed it (design 1d). */
+  restoredFrom?: { at: number };
   /** Bell or OSC 9/777 while the session wasn't being looked at (§3.4). */
   attention?: { message: string; at: number };
 }
@@ -55,7 +58,35 @@ const [renamingId, setRenamingId] = createSignal<string | null>(null);
 /** Last terminal that had keyboard focus: where context is sent (§4). */
 const [lastFocusedId, setLastFocusedId] = createSignal<string | null>(null);
 
-export { activeId, confirmClose, renamingId, setConfirmClose, setRenamingId };
+/** Split view (design 2a): the two sessions side by side, or null. Max 2 in V1. */
+const [split, setSplit] = createSignal<[string, string] | null>(null);
+
+export { activeId, confirmClose, renamingId, setConfirmClose, setRenamingId, split };
+
+/** Whether a session is on screen (the active one, or either half of a split). */
+export const isVisible = (id: string): boolean => activeId() === id || !!split()?.includes(id);
+
+/** Split with the next session (a new one if there is only one); again to unsplit. */
+export function toggleSplit(newOne: () => string): void {
+  if (split()) {
+    setSplit(null);
+    queueMicrotask(refitVisible);
+    return;
+  }
+  const current = activeId();
+  if (!current) return;
+  const list = store.sessions;
+  const i = list.findIndex((x) => x.id === current);
+  const other = list[i + 1] ?? list[i - 1];
+  const otherId = other ? other.id : newOne();
+  setSplit([current, otherId]);
+  activate(otherId);
+  queueMicrotask(refitVisible);
+}
+
+function refitVisible() {
+  for (const [id, rt] of runtimes) if (isVisible(id)) fitNow(rt);
+}
 export const sessions = (): Session[] => store.sessions;
 export const activeSession = (): Session | undefined =>
   store.sessions.find((s) => s.id === activeId());
@@ -104,7 +135,7 @@ function terminalOptions() {
     fontSize: s["terminal.fontSize"],
     lineHeight: s["terminal.lineHeight"],
     scrollback: s["terminal.scrollback"],
-    theme: xtermTheme(resolveTheme(s.theme)),
+    theme: xtermTheme(activeTheme()),
   };
 }
 
@@ -126,12 +157,18 @@ createRoot(() =>
 
 // ---------- lifecycle ----------
 
-/** Create a session tab. Its terminal starts when `attach` mounts it. */
-export function newSession(opts: { cwd?: string; profile?: string } = {}): string {
+/**
+ * Create a session tab. Its terminal starts when `attach` mounts it, unless
+ * `restoredAt` is given: then it waits for Start (design 1d).
+ */
+export function newSession(
+  opts: { cwd?: string; profile?: string; customName?: string; restoredAt?: number } = {},
+): string {
   const profileId = opts.profile ?? "shell";
   const profile = shortName(profileById(profileId), profileId === "shell" ? "Shell" : profileId);
   const id = `s${nextUiId++}`;
   const taken = store.sessions.map(sessionName);
+  const restored = opts.restoredAt !== undefined;
   setStore("sessions", (list) => [
     ...list,
     {
@@ -139,13 +176,35 @@ export function newSession(opts: { cwd?: string; profile?: string } = {}): strin
       profile,
       profileId,
       defaultName: nextDefaultName(profile, taken),
-      status: "starting",
+      customName: opts.customName,
+      status: restored ? "idle" : "starting",
       cwd: opts.cwd,
+      startCwd: restored ? opts.cwd : undefined,
+      restoredFrom: restored ? { at: opts.restoredAt as number } : undefined,
     },
   ]);
-  setActiveId(id);
+  showInPane(id);
   return id;
 }
+
+/** Start a restored (idle) session. */
+export function startSession(id: string): void {
+  const s = find(id);
+  if (s?.status !== "idle") return;
+  update(id, (x) => {
+    x.restoredFrom = undefined;
+  });
+  if (runtimes.has(id)) {
+    void start(id);
+    runtimes.get(id)?.term.focus();
+  } else {
+    update(id, (x) => {
+      x.status = "starting";
+    });
+  }
+}
+
+export const idleSessions = (): Session[] => store.sessions.filter((s) => s.status === "idle");
 
 /** Mount the session's terminal into `host` and start its process. */
 export async function attach(id: string, host: HTMLElement): Promise<void> {
@@ -189,6 +248,11 @@ export async function attach(id: string, host: HTMLElement): Promise<void> {
 
   term.onData((data) => {
     const s = find(id);
+    // Restored tab: Enter starts it (design 1d: "Start ↵").
+    if (s?.status === "idle") {
+      if (data === "\r") startSession(id);
+      return;
+    }
     if (s?.status === "running" && s.backendId !== undefined) {
       ipc.sessionWrite(s.backendId, { data }).catch(() => {});
     }
@@ -203,6 +267,8 @@ export async function attach(id: string, host: HTMLElement): Promise<void> {
   term.textarea?.addEventListener("focus", () => {
     setLastFocusedId(id);
     clearAttention(id);
+    // Focusing the other half of a split makes it the active session.
+    if (split()?.includes(id) && activeId() !== id) setActiveId(id);
   });
   installSequences(id, term);
   installLinks(id, term);
@@ -213,7 +279,7 @@ export async function attach(id: string, host: HTMLElement): Promise<void> {
     }
   });
 
-  void start(id);
+  if (find(id)?.status !== "idle") void start(id);
   if (activeId() === id) queueMicrotask(() => term.focus());
 }
 
@@ -320,7 +386,13 @@ export async function closeSession(id: string, force = false): Promise<void> {
   // Pick the neighbour to activate before removing.
   const list = store.sessions;
   const idx = list.findIndex((x) => x.id === id);
-  if (activeId() === id) {
+  const pair = split();
+  if (pair?.includes(id)) {
+    // Closing half of a split leaves the other half alone on screen.
+    setSplit(null);
+    if (activeId() === id) setActiveId(pair[0] === id ? pair[1] : pair[0]);
+    queueMicrotask(refitVisible);
+  } else if (activeId() === id) {
     const next = list[idx + 1] ?? list[idx - 1];
     setActiveId(next?.id ?? null);
   }
@@ -340,9 +412,19 @@ function disposeRuntime(id: string) {
   runtimes.delete(id);
 }
 
+/** Make `id` active; outside a split's pair it replaces the focused half. */
+function showInPane(id: string) {
+  const pair = split();
+  const current = activeId();
+  if (pair && !pair.includes(id) && current) {
+    setSplit(pair.map((x) => (x === current ? id : x)) as [string, string]);
+  }
+  setActiveId(id);
+}
+
 export function activate(id: string): void {
   if (!find(id)) return;
-  setActiveId(id);
+  showInPane(id);
   clearAttention(id);
   queueMicrotask(() => {
     const rt = runtimes.get(id);

@@ -13,6 +13,8 @@ import {
   activeId,
   attach,
   closeSession,
+  idleSessions,
+  isVisible,
   newSession,
   rename,
   renamingId,
@@ -21,6 +23,8 @@ import {
   sessionName,
   sessions,
   setRenamingId,
+  split,
+  startSession,
 } from "./sessions";
 
 const key = (command: string) => formatChord(keymap().chordFor(command) ?? "", platform);
@@ -54,6 +58,7 @@ function statusClass(s: Session): string {
   if (s.status === "failed") return "dot failed";
   if (s.status === "exited") return s.exit?.code === 0 ? "dot exited" : "dot exited bad";
   if (s.status === "starting") return "dot starting";
+  if (s.status === "idle") return "dot idle";
   return "dot running";
 }
 
@@ -196,6 +201,69 @@ function MissingAgent(props: { session: Session; command: string; name: string; 
   );
 }
 
+function whenStopped(at: number): string {
+  const d = new Date(at);
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  const day =
+    d.toDateString() === today.toDateString()
+      ? "today"
+      : d.toDateString() === yesterday.toDateString()
+        ? "yesterday"
+        : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  return `${day} at ${formatClock(at)}`;
+}
+
+/** Restored session waiting for Start (design 1d): processes never auto-start. */
+function RestoredPanel(props: { session: Session }) {
+  const s = () => props.session;
+  const profile = () => profileById(s().profileId);
+  const command = () =>
+    s().profileId === "shell" ? "your login shell" : profile()?.display || s().profile;
+  const others = () => idleSessions().length;
+  return (
+    <div class="failed-panel restored-panel">
+      <h3>{sessionName(s())}</h3>
+      <p class="muted">
+        Stopped when tergen closed {whenStopped(s().restoredFrom?.at ?? Date.now())}.
+        <Show when={profile()?.kind !== "shell" && s().profileId !== "shell"}>
+          {" "}
+          The agent's own transcript is kept; Start runs a fresh process.
+        </Show>
+      </p>
+      <pre class="failed-command">
+        <span class="muted">$ </span>
+        {command()}
+        <span class="muted">{`  · ${s().startCwd ?? s().cwd ?? "~"}`}</span>
+      </pre>
+      <div class="exit-actions">
+        <button
+          type="button"
+          class="btn primary"
+          ref={(el) => queueMicrotask(() => activeId() === s().id && el.focus())}
+          onClick={() => startSession(s().id)}
+        >
+          Start <kbd>↵</kbd>
+        </button>
+        <Show when={others() > 1}>
+          <button
+            type="button"
+            class="btn"
+            onClick={() => {
+              for (const x of idleSessions()) startSession(x.id);
+            }}
+          >
+            Start all {others()}
+          </button>
+        </Show>
+        <button type="button" class="btn" onClick={() => void closeSession(s().id)}>
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Exact command, the error, where it ran (design 2e). */
 function FailedPanel(props: { session: Session }) {
   const s = () => props.session;
@@ -252,13 +320,25 @@ function TerminalHost(props: { session: Session }) {
   let host!: HTMLDivElement;
   // Mount after the first frame so the window paints before xterm starts.
   onMount(() => afterPaint(() => void attach(props.session.id, host)));
-  const visible = () => activeId() === props.session.id;
+  const visible = () => isVisible(props.session.id);
+  const half = () => split()?.indexOf(props.session.id) ?? -1;
   return (
     <div
       class="terminal-slot"
+      classList={{
+        "split-half": half() >= 0,
+        "split-second": half() === 1,
+        focused: half() >= 0 && activeId() === props.session.id,
+      }}
       data-session={props.session.id}
-      style={{ display: visible() ? "flex" : "none" }}
+      style={{ display: visible() ? "flex" : "none", order: Math.max(0, half()) }}
     >
+      <Show when={half() >= 0}>
+        <div class="split-title">
+          <span class={statusClass(props.session)} aria-hidden="true" />
+          {sessionName(props.session)}
+        </div>
+      </Show>
       <Show when={props.session.status === "running"}>
         <PlanCard session={props.session} />
       </Show>
@@ -268,6 +348,9 @@ function TerminalHost(props: { session: Session }) {
       </Show>
       <Show when={props.session.status === "failed"}>
         <FailedPanel session={props.session} />
+      </Show>
+      <Show when={props.session.status === "idle"}>
+        <RestoredPanel session={props.session} />
       </Show>
     </div>
   );
@@ -305,6 +388,17 @@ export function TerminalPane() {
           onClick={() => registry.execute("session.new")}
         >
           +
+        </button>
+        <button
+          type="button"
+          class="icon-button"
+          classList={{ active: !!split() }}
+          title={`${split() ? "Unsplit" : "Split"} terminal (${key("session.split")})`}
+          aria-label={split() ? "Unsplit terminal" : "Split terminal"}
+          aria-pressed={!!split()}
+          onClick={() => registry.execute("session.split")}
+        >
+          ◫
         </button>
         <button
           type="button"

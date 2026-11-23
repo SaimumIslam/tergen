@@ -20,8 +20,15 @@ tauri-plugin-opener = "2.7"
 tauri-plugin-clipboard-manager = "2.5"
 tauri-plugin-dialog = "2.8"
 tauri-plugin-notification = "=2.8.0"
+tauri-plugin-updater = { version = "2.13", optional = true }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 log.workspace = true
 notify.workspace = true
+
+[features]
+# Auto-update (signed release builds only; needs the updater public key in
+# tauri.release.conf.json, see docs/release.md).
+updater = ["dep:tauri-plugin-updater"]
+

@@ -27,7 +27,8 @@ import { DragHint } from "./terminal/DragHint";
 import { installTerminalFileDrop } from "./terminal/drop";
 import { HunkNote } from "./terminal/HunkNote";
 import { TerminalPane } from "./terminal/TerminalPane";
-import { applyTheme, resolveTheme } from "./theme";
+import { applyTheme } from "./theme";
+import { activeTheme } from "./theme/active";
 
 registerBuiltinCommands();
 
@@ -87,9 +88,9 @@ export function App() {
   });
 
   // Settings → theme, fonts, layout defaults. Re-runs on every live reload.
+  createEffect(() => applyTheme(activeTheme()));
   createEffect(() => {
     const s = settings();
-    applyTheme(resolveTheme(s.theme));
     const root = document.documentElement.style;
     root.setProperty("--font-editor", `"${s["editor.fontFamily"]}", "Geist Mono", monospace`);
     root.setProperty("--font-terminal", `"${s["terminal.fontFamily"]}", "Geist Mono", monospace`);

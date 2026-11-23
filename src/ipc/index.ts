@@ -278,6 +278,20 @@ export interface CommitResult {
   hooks: string[];
 }
 
+export interface KeybindingsSnapshot {
+  path: string;
+  /** Parsed JSON (validated by the keymap), or null if missing/invalid. */
+  entries: unknown;
+  error: { message: string; line: number; column: number } | null;
+}
+
+export interface UpdateInfo {
+  supported: boolean;
+  current: string;
+  available: string | null;
+  notes: string | null;
+}
+
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -463,6 +477,20 @@ export const ipc = {
   agentHistory: (): Promise<HistoryEntry[]> =>
     inTauri ? call("agent_history") : Promise.resolve([]),
 
+  updateCheck: (): Promise<UpdateInfo> => call("update_check"),
+  updateInstall: (): Promise<void> => call("update_install"),
+
+  keybindingsGet: (): Promise<KeybindingsSnapshot | null> =>
+    inTauri ? call("keybindings_get") : Promise.resolve(null),
+  keybindingsEnsure: (): Promise<void> =>
+    inTauri ? call("keybindings_ensure") : Promise.resolve(),
+
+  /** Change one key in settings.json (comments kept). */
+  settingsSet: (key: string, value: unknown): Promise<Snapshot> =>
+    inTauri
+      ? call("settings_set", { key, value })
+      : Promise.reject(new Error("Not running in tergen")),
+
   settingsOpen: (): Promise<string> =>
     inTauri ? call<string>("settings_open") : Promise.reject(new Error("Not running in tergen")),
 };
@@ -476,6 +504,7 @@ export async function listen<T>(event: string, fn: (payload: T) => void): Promis
 
 export const EVENTS = {
   settingsChanged: "settings://changed",
+  keybindingsChanged: "keybindings://changed",
   sessionExit: "session://exit",
   fsChanged: "fs://changed",
 } as const;

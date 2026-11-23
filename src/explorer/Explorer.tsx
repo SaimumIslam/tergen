@@ -1,10 +1,10 @@
 import { For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
-import { keymap } from "../app/commands";
-import { platform, showToast } from "../app/state";
+import { keymap, registry } from "../app/commands";
+import { platform, setSidebarTab, setTerminalVisible, showToast } from "../app/state";
 import { revealLabel } from "../editor/format";
 import { activeTab, openFile, syncAllTabs } from "../editor/tabs";
 import { openItem } from "../git/review";
-import { decorations, findItem } from "../git/store";
+import { decorations, findItem, gitState } from "../git/store";
 import { type DirEntry, errorMessage, ipc } from "../ipc";
 import { type MenuItem, showMenu } from "../layout/Menu";
 import { project } from "../project/store";
@@ -306,9 +306,33 @@ export function Explorer() {
           fallback={
             <div class="empty">
               <p>This folder is empty.</p>
-              <button type="button" class="btn" onClick={() => void startCreate("newFile", "")}>
-                New file
-              </button>
+              <div class="empty-actions">
+                <button type="button" class="btn" onClick={() => void startCreate("newFile", "")}>
+                  New file
+                </button>
+                <button
+                  type="button"
+                  class="btn"
+                  title="Start the default agent in a new terminal session"
+                  onClick={() => {
+                    setTerminalVisible(true);
+                    registry.execute("session.new");
+                  }}
+                >
+                  Ask an agent to scaffold…
+                </button>
+                <Show when={gitState()?.state === "notRepo"}>
+                  <button
+                    type="button"
+                    class="btn ghost"
+                    onClick={() => {
+                      setSidebarTab("changes");
+                    }}
+                  >
+                    Initialize repository
+                  </button>
+                </Show>
+              </div>
             </div>
           }
         >

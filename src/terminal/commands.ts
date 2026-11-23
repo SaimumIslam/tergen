@@ -12,6 +12,7 @@ import {
   restartSession,
   sessions,
   setRenamingId,
+  toggleSplit,
 } from "./sessions";
 import { profileMenu } from "./TerminalPane";
 
@@ -24,6 +25,13 @@ export const terminalCommands: Command[] = [
     title: "New Session",
     // Sessions start in the project folder, with the default profile.
     run: () => void newSession({ cwd: project()?.root, profile: defaultProfile().id }),
+  },
+  {
+    id: "session.split",
+    category: "Terminal",
+    title: "Split / Unsplit Terminal",
+    run: () =>
+      toggleSplit(() => newSession({ cwd: project()?.root, profile: defaultProfile().id })),
   },
   {
     id: "session.newShell",

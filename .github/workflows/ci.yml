@@ -56,15 +56,30 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
-  startup:
-    # Cold-start timing (features.md §14.1). Informational until Phase 9,
-    # when it becomes a gate on a fixed reference runner.
-    needs: [frontend, rust]
-    continue-on-error: true
+  perf:
+    # Backend performance gates (features.md §14.1): Quick Open per-keystroke
+    # latency, file open, 100 MB of terminal output without lost input.
+    needs: [rust]
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, ubuntu-24.04]
+        os: [macos-14, ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --release -p tergen-core --test perf -- --ignored --nocapture
+
+  startup:
+    # Cold-start gate (features.md §14.1): median of 5 launches < 500 ms.
+    # Windows is informational until its script has a green run on CI.
+    needs: [frontend, rust]
+    continue-on-error: ${{ matrix.os == 'windows-2022' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -84,8 +99,8 @@ jobs:
       - name: Build (macOS .app)
         if: runner.os == 'macOS'
         run: pnpm tauri build --bundles app
-      - name: Build (Linux binary)
-        if: runner.os == 'Linux'
+      - name: Build (Linux / Windows binary)
+        if: runner.os != 'macOS'
         run: pnpm tauri build --no-bundle
       - name: Measure (macOS)
         if: runner.os == 'macOS'
@@ -93,3 +108,7 @@ jobs:
       - name: Measure (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a scripts/measure-startup.sh target/release/tergen 5 500
+      - name: Measure (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: scripts/measure-startup.ps1 target/release/tergen.exe 5 500

@@ -45,7 +45,8 @@ The agent does the heavy work. The editor exists to:
 - Rename sessions (e.g. `Claude – Backend`, `Dev Server`).
 - Profile label on each tab distinguishes agent sessions from plain shells.
 - Close individual sessions; closing a running agent asks for confirmation.
-- Optional split: two sessions side by side (max 2 in V1).
+- Optional split: two sessions side by side (max 2 in V1). `⌘\` / `Ctrl+Shift+\` toggles; a tab outside the split replaces the focused half; the focused half has a blue top rule.
+- Reopening a project brings back last time's session tabs (profile, name, folder) waiting for **Start** (↵); processes never start on their own. `sessions.restore`: `"ask"` (default) or `"off"`.
 
 ### 3.3 Profiles
 A profile = `name`, `command`, `args`, `env`, `cwd`.
@@ -255,8 +256,8 @@ No language servers, autocomplete, or diagnostics in V1.
 | Diff actions | see §8.4 | see §8.4 | Diff view |
 
 ### 11.3 Remapping
-- `keybindings.json` with `key`, `command`, optional `when` (`editor`, `terminal`, `explorer`, `diff`).
-- Conflicting bindings are reported on load; the user binding wins.
+- `keybindings.json` (next to `settings.json`, JSONC) with `key`, `command`, optional `when` (`editor`, `terminal`, `explorer`, `diff`, `changes`). `"command": "-id"` removes a default. Reloaded live.
+- Conflicting bindings, invalid entries and unknown command ids are reported on load (status bar "N keybinding issues", hover lists them, click opens the file); the user binding wins. A file with a syntax error keeps the defaults.
 - Every command is also reachable from Quick Open (`>`), so remembering shortcuts is optional.
 
 ```json

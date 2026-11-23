@@ -7,6 +7,7 @@ pub mod discards;
 pub mod file_index;
 pub mod git;
 pub mod jsonc;
+pub mod keybindings;
 pub mod process;
 pub mod profiles;
 pub mod project_state;
