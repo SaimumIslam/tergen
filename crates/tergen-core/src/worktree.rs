@@ -137,14 +137,16 @@ pub fn list(repo: &Repo) -> Result<Vec<Worktree>> {
         }
         let (Some(path), Some(branch)) = (path, branch) else { continue };
         let Some(name) = branch.strip_prefix(BRANCH_PREFIX) else { continue };
-        let missing = prunable || !Path::new(&path).is_dir();
+        // git prints `C:/…` on Windows; rebuild with the platform's separator.
+        let path: PathBuf = Path::new(&path).components().collect();
+        let missing = prunable || !path.is_dir();
         list.push(Worktree {
             name: name.to_string(),
-            cwd: cwd_in(Path::new(&path), &repo.prefix),
+            cwd: cwd_in(&path, &repo.prefix),
             base: config_get(repo, &config_key(&branch, "tergenbase")),
             base_branch: config_get(repo, &config_key(&branch, "tergenbasebranch")),
             branch,
-            path,
+            path: path.to_string_lossy().into_owned(),
             head,
             missing,
         });
@@ -420,6 +422,8 @@ mod tests {
         git(&top, &["init", "-q", "-b", "main"]);
         git(&top, &["config", "user.email", "t@example.com"]);
         git(&top, &["config", "user.name", "T"]);
+        // Git for Windows turns this on; the tests compare exact bytes.
+        git(&top, &["config", "core.autocrlf", "false"]);
         fs::write(top.join("src/a.txt"), "one\ntwo\nthree\n").unwrap();
         fs::write(top.join("b.txt"), "b\n").unwrap();
         git(&top, &["add", "."]);
@@ -494,7 +498,9 @@ mod tests {
         assert_eq!(repo.prefix, "src/");
         let parent = default_parent(&repo, None);
         let w = create(&repo, &parent, "x").unwrap();
-        assert!(w.cwd.ends_with("x/src"));
+        assert!(Path::new(&w.cwd).ends_with("x/src"));
+        #[cfg(windows)]
+        assert!(!w.path.contains('/') && !w.cwd.contains('/'), "{w:?}");
         fs::write(Path::new(&w.path).join("src/a.txt"), "changed\n").unwrap();
         fs::write(Path::new(&w.path).join("b.txt"), "outside\n").unwrap();
         let st = status(&repo, &w.path).unwrap();

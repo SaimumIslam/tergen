@@ -477,16 +477,23 @@ fn clone_local_repo_reports_progress_and_refuses_existing_folder() {
     let Some(f) = Fixture::new() else { return };
     f.write("a.txt", "hi\n");
     f.commit_all();
-    let parent = f.root.parent().unwrap().join("clones");
+    // `git clone` rejects the `\\?\` prefix `canonicalize` adds on Windows.
+    let plain = |p: &Path| {
+        let s = p.to_string_lossy();
+        PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s))
+    };
+    let root = plain(&f.root);
+    let parent = root.parent().unwrap().join("clones");
     fs::create_dir_all(&parent).unwrap();
     let procs = crate::process::ProcessRegistry::new();
     let cancel = AtomicBool::new(false);
-    let url = f.root.to_string_lossy().into_owned();
+    let url = root.to_string_lossy().into_owned();
     // `--progress` forces progress output even for a local clone.
     let mut lines = Vec::new();
     let dest = clone(&f.git, &url, &parent, "copy", &procs, &cancel, |l| lines.push(l.to_string()))
         .unwrap();
-    assert_eq!(fs::read_to_string(dest.join("a.txt")).unwrap(), "hi\n");
+    // The clone follows the user's `core.autocrlf`, so don't compare line endings.
+    assert_eq!(fs::read_to_string(dest.join("a.txt")).unwrap().trim_end(), "hi");
     assert!(lines.iter().any(|l| l.starts_with("Cloning into")), "{lines:?}");
     let again = clone(&f.git, &url, &parent, "copy", &procs, &cancel, |_| {});
     assert!(matches!(again, Err(GitError::Invalid(m)) if m.contains("already exists")));
