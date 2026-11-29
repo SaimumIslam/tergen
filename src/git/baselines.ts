@@ -7,7 +7,7 @@
 import { createEffect, createRoot, on } from "solid-js";
 import { createStore } from "solid-js/store";
 import { showToast } from "../app/state";
-import { type BaselineInfo, errorMessage, ipc } from "../ipc";
+import { type BaselineInfo, errorMessage, ipc, isIpcError } from "../ipc";
 import { type Session, sessionName, sessions } from "../terminal/sessions";
 import { baselineKey, changesFilter, setChangesFilter, setSinceChanges } from "./filter";
 import { gitState, gitVersion } from "./store";
@@ -17,6 +17,8 @@ export const HEAD_KEY = "head";
 const [infos, setInfos] = createStore<Record<string, BaselineInfo>>({});
 /** startedAt each baseline was taken for, so restarts take a new one. */
 const takenFor = new Map<string, number>();
+/** startedAt a lost baseline was re-taken for, so it is re-taken only once. */
+const retakenFor = new Map<string, number>();
 
 export const baselineInfo = (key: string): BaselineInfo | undefined => infos[key];
 
@@ -41,7 +43,9 @@ async function take(id: string, startedAt: number) {
   }
 }
 
-createRoot(() => {
+createRoot((dispose) => {
+  // HMR re-runs this module; stop the old copy's effects or they keep firing.
+  import.meta.hot?.dispose(dispose);
   // Take a baseline when a session's process starts; drop it when the tab closes.
   createEffect(
     on(
@@ -82,8 +86,20 @@ createRoot(() => {
           .then((c) => n === seq && setSinceChanges(c))
           .catch((e) => {
             if (n !== seq) return;
-            showToast(errorMessage(e), "error");
             setChangesFilter("all");
+            if (key !== HEAD_KEY && isIpcError(e) && e.code === "not_found") {
+              // The backend lost this baseline (out of sync with `infos`).
+              // Forget it here too, or the no-repo effect below re-selects
+              // it and this fails again in a loop; then re-take it quietly.
+              setInfos(key, undefined as unknown as BaselineInfo);
+              const s = sessions().find((x) => x.id === key);
+              if (s?.status === "running" && s.startedAt && retakenFor.get(key) !== s.startedAt) {
+                retakenFor.set(key, s.startedAt);
+                void take(key, s.startedAt);
+              }
+              return;
+            }
+            showToast(errorMessage(e), "error");
           });
       },
     ),
@@ -104,6 +120,7 @@ createRoot(() => {
 /** Forget every baseline (the project closed); the backend clears its own. */
 export function clearBaselines(): void {
   takenFor.clear();
+  retakenFor.clear();
   for (const k of Object.keys(infos)) setInfos(k, undefined as unknown as BaselineInfo);
   setChangesFilter("all");
 }

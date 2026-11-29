@@ -6,13 +6,13 @@ import { errorMessage, ipc } from "../ipc";
 import { sendPath } from "../terminal/send";
 import { imageType } from "./kinds";
 
-type Bg = "checker" | "dark" | "light";
+type Bg = "checker" | "dark";
 const BG_KEY = "tergen.imageBackground";
 
 function savedBg(): Bg {
   try {
     const v = localStorage.getItem(BG_KEY);
-    if (v === "dark" || v === "light" || v === "checker") return v;
+    if (v === "dark" || v === "checker") return v;
   } catch {
     // storage unavailable
   }
@@ -77,7 +77,7 @@ export function ImageCanvas(props: {
         </span>
         <span class="viewer-tools-gap" />
         <fieldset class="segmented" aria-label="Background">
-          {(["checker", "dark", "light"] as const).map((k) => (
+          {(["checker", "dark"] as const).map((k) => (
             <button
               type="button"
               classList={{ active: bg() === k }}
@@ -113,9 +113,6 @@ export function ImageCanvas(props: {
           onClick={() => set(null)}
         >
           Fit
-        </button>
-        <button type="button" class="btn small" onClick={() => set(1)}>
-          1:1
         </button>
         <Show when={props.showSend}>
           <span class="viewer-tools-sep" />

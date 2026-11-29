@@ -1,6 +1,8 @@
 import { createEffect, createResource, onCleanup, onMount, Show } from "solid-js";
-import { keymap, registerBuiltinCommands, registry } from "./app/commands";
+import { keymap, registerBuiltinCommands, registry, restoreZoom } from "./app/commands";
+import { installAppMenu } from "./app/menu";
 import {
+  editorVisible,
   paletteOpen,
   setSidebarVisible,
   setTerminalRatio,
@@ -10,11 +12,12 @@ import {
 } from "./app/state";
 import { installKeyDispatcher } from "./commands/dispatcher";
 import { EditorPane } from "./editor/EditorPane";
+import { FileHistory } from "./git/FileHistory";
 import { inTauri, ipc } from "./ipc";
 import { AskDialog } from "./layout/Confirm";
 import { MenuHost } from "./layout/Menu";
 import { Palette } from "./layout/Palette";
-import { Sidebar } from "./layout/Sidebar";
+import { ActivityBar, Sidebar } from "./layout/Sidebar";
 import { Splitter } from "./layout/Splitter";
 import { StatusBar } from "./layout/StatusBar";
 import { TitleBar } from "./layout/TitleBar";
@@ -35,6 +38,8 @@ import { startUpdateChecks } from "./updates/store";
 import { WorktreeDialog } from "./worktree/WorktreeDialog";
 
 registerBuiltinCommands();
+restoreZoom();
+installAppMenu();
 
 /** Dropping a folder on the welcome screen opens it (design 1a). */
 async function installFolderDrop(): Promise<() => void> {
@@ -51,6 +56,7 @@ function Workspace() {
   const position = () => settings()["layout.terminalPosition"];
   return (
     <div class="workspace">
+      <ActivityBar />
       <Show when={sidebarVisible()}>
         <Sidebar />
       </Show>
@@ -58,14 +64,15 @@ function Workspace() {
         {/* Hidden, never unmounted: sessions keep running and keep scrollback. */}
         <div
           class="main-slot"
+          classList={{ grow: !editorVisible() }}
           style={{
-            "flex-basis": `${terminalRatio() * 100}%`,
+            "flex-basis": editorVisible() ? `${terminalRatio() * 100}%` : undefined,
             display: terminalVisible() ? "flex" : "none",
           }}
         >
           <TerminalPane />
         </div>
-        <Show when={terminalVisible()}>
+        <Show when={terminalVisible() && editorVisible()}>
           {/* Row/column-reverse puts the terminal on the right or at the bottom. */}
           <Splitter
             ratio={terminalRatio()}
@@ -74,7 +81,7 @@ function Workspace() {
             side={position() === "left" ? "start" : "end"}
           />
         </Show>
-        <div class="main-slot grow">
+        <div class="main-slot grow" style={{ display: editorVisible() ? undefined : "none" }}>
           <EditorPane />
         </div>
       </main>
@@ -132,6 +139,7 @@ export function App() {
       <HunkNote />
       <DragHint />
       <WorktreeDialog />
+      <FileHistory />
       <AskDialog />
       <MenuHost />
       <Toasts />

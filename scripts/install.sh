@@ -2,7 +2,7 @@
 # Install the latest tergen release.
 #   curl -fsSL https://raw.githubusercontent.com/SaimumIslam/tergen/main/scripts/install.sh | sh
 # macOS: copies tergen.app to /Applications (or ~/Applications) and links
-#        `tergen` into ~/.local/bin. Prefer `brew install --cask tergen` if you use Homebrew.
+#        `tergen` into ~/.local/bin. See docs/release.md for the Homebrew commands.
 # Linux: installs the AppImage as ~/.local/bin/tergen (use the .deb on Debian/Ubuntu
 #        if you want it managed by apt).
 # Windows: download the installer from the releases page instead.

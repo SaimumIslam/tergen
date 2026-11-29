@@ -4,14 +4,15 @@
       {
         "label": "main",
         "title": "tergen",
-        "width": 1440,
-        "height": 900,
+        "width": 1024,
+        "height": 768,
+        "center": true,
         "minWidth": 720,
         "minHeight": 420,
         "backgroundColor": "#0b0c0e",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "trafficLightPosition": { "x": 14, "y": 20 }
+        "trafficLightPosition": { "x": 14, "y": 17 }
       }
     ]
   },

@@ -19,11 +19,14 @@ export interface Command {
 
 export class CommandRegistry {
   private commands = new Map<string, Command>();
+  /** The last command run and when (ms), so the native menu can skip a
+   *  shortcut the key dispatcher already handled. */
+  lastRun: { id: string; at: number } | null = null;
   private listeners = new Set<() => void>();
 
   /** Register a command. Returns a function that unregisters it. */
-  register(command: Command): () => void {
-    if (this.commands.has(command.id)) {
+  register(command: Command, replace = false): () => void {
+    if (this.commands.has(command.id) && !replace) {
       throw new Error(`command already registered: ${command.id}`);
     }
     this.commands.set(command.id, command);
@@ -49,6 +52,7 @@ export class CommandRegistry {
   execute(id: string): boolean {
     const c = this.commands.get(id);
     if (!c || !(c.enabled?.() ?? true)) return false;
+    this.lastRun = { id, at: Date.now() };
     try {
       const result = c.run();
       if (result instanceof Promise) {

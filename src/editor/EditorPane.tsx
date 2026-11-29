@@ -1,12 +1,27 @@
-import { createMemo, For, lazy, Match, onCleanup, onMount, Show, Switch } from "solid-js";
-import { keymap, registry } from "../app/commands";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  lazy,
+  Match,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+} from "solid-js";
+import { keymap } from "../app/commands";
 import { platform, showToast } from "../app/state";
 import { formatChord } from "../commands/keys";
+import { FileIcon } from "../explorer/icons";
 import { errorMessage, ipc } from "../ipc";
-import { showMenu } from "../layout/Menu";
+import { showMenu, showMenuAt } from "../layout/Menu";
 import { showsSource, showsViewer, viewerFor } from "../viewers/kinds";
 import { ViewerBar, ViewerBody, viewerModel } from "../viewers/TextViewer";
+import { showEditorMenu } from "./contextMenu";
+import { Breadcrumbs, EditorToolbar, tabMenuItems } from "./EditorToolbar";
 import { formatBytes, revealLabel } from "./format";
+import { tabWindow } from "./overflow";
 import {
   activateTab,
   activeTab,
@@ -21,7 +36,6 @@ import {
   type Tab,
   tabs,
   toggleCompare,
-  togglePin,
   viewMode,
 } from "./tabs";
 
@@ -34,52 +48,20 @@ const ImageView = lazy(() =>
 
 const key = (command: string) => formatChord(keymap().chordFor(command) ?? "", platform);
 
-async function copy(text: Promise<string> | string) {
-  try {
-    await ipc.clipboardWrite(await text);
-  } catch (e) {
-    showToast(errorMessage(e), "error");
-  }
-}
-
 function tabMenu(e: MouseEvent, t: Tab) {
   e.preventDefault();
-  const project = t.source === "project";
-  showMenu(e.clientX, e.clientY, [
-    { label: "Close", run: () => void closeTab(t.id), chord: keymap().chordFor("editor.closeTab") },
-    {
-      label: "Close Others",
-      run: async () => {
-        for (const other of tabs().filter((x) => x.id !== t.id && !x.pinned)) {
-          if (!(await closeTab(other.id))) return;
-        }
-      },
-    },
-    { separator: true },
-    { label: t.pinned ? "Unpin" : "Pin", run: () => togglePin(t.id) },
-    { separator: true },
-    {
-      label: "Show Changes",
-      disabled: !!t.diff || !registry.isRunnable("git.openFileChanges") || activeTabId() !== t.id,
-      run: () => registry.execute("git.openFileChanges"),
-    },
-    { label: "Copy Path", disabled: !project, run: () => void copy(ipc.absolutePath(t.path)) },
-    { label: "Copy Relative Path", disabled: !project, run: () => void copy(t.path) },
-    {
-      label: revealLabel(platform),
-      disabled: !project,
-      run: () => ipc.reveal(t.path).catch((err) => showToast(errorMessage(err), "error")),
-    },
-  ]);
+  showMenu(e.clientX, e.clientY, tabMenuItems(t));
 }
 
-function EditorTab(props: { tab: Tab; label: string; hint: string }) {
+function EditorTab(props: { tab: Tab; label: string; hint: string; stacked: boolean }) {
   const t = () => props.tab;
   const active = () => activeTabId() === t().id;
   return (
     <div
       role="tab"
       tabIndex={-1}
+      data-tab-id={t().id}
+      aria-hidden={props.stacked}
       aria-selected={active()}
       classList={{
         "editor-tab": true,
@@ -87,6 +69,7 @@ function EditorTab(props: { tab: Tab; label: string; hint: string }) {
         deleted: t().deleted,
         conflict: t().conflict,
         pinned: t().pinned,
+        stacked: props.stacked,
       }}
       title={
         t().source === "config"
@@ -114,6 +97,9 @@ function EditorTab(props: { tab: Tab; label: string; hint: string }) {
         <span class="tab-diff-mark" aria-hidden="true">
           ±
         </span>
+      </Show>
+      <Show when={!t().diff}>
+        <FileIcon name={fileName(t().path)} />
       </Show>
       <span class="editor-tab-name">{props.label}</span>
       <Show when={t().diff?.staged}>
@@ -197,6 +183,8 @@ export function EditorPane() {
   let host!: HTMLDivElement;
 
   onMount(() => {
+    host.addEventListener("contextmenu", showEditorMenu);
+    onCleanup(() => host.removeEventListener("contextmenu", showEditorMenu));
     let view: import("@codemirror/view").EditorView | undefined;
     let disposed = false;
     void loadEngine().then(({ EditorView }) => {
@@ -226,6 +214,77 @@ export function EditorPane() {
     );
   });
 
+  // Tabs that don't fit go to a stack at either end of the strip. The visible
+  // run always holds the active tab and slides toward it; closing tabs pulls
+  // stacked ones back in, so a stack only holds tabs that really don't fit.
+  let strip: HTMLDivElement | undefined;
+  const [win, setWin] = createSignal({ start: 0, end: Number.MAX_SAFE_INTEGER });
+  // The first visible tab, by id so closing tabs before it doesn't shift the run.
+  let startId: string | null = null;
+  const MORE_WIDTH = 34;
+  const layoutTabs = () => {
+    if (!strip) return;
+    const style = getComputedStyle(strip);
+    const avail =
+      strip.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const gap = parseFloat(style.columnGap) || 0;
+    const sizes = [...strip.querySelectorAll<HTMLElement>(".editor-tab")].map((el) => ({
+      id: el.dataset.tabId ?? "",
+      width: el.getBoundingClientRect().width,
+    }));
+    const byId = sizes.findIndex((t) => t.id === startId);
+    const prevStart = byId >= 0 ? byId : win().start;
+    const next = tabWindow(sizes, activeTabId(), prevStart, avail, gap, MORE_WIDTH);
+    startId = sizes[next.start]?.id ?? null;
+    const cur = win();
+    if (cur.start !== next.start || cur.end !== next.end) setWin(next);
+  };
+  createEffect(() => {
+    // Anything that changes a tab's width or the set of tabs.
+    for (const t of tabs()) void [t.id, t.dirty, t.deleted, t.conflict, t.pinned, t.diff?.staged];
+    activeTabId();
+    labels();
+    layoutTabs();
+  });
+  onMount(() => {
+    if (!strip) return;
+    const ro = new ResizeObserver(() => layoutTabs());
+    ro.observe(strip);
+    onCleanup(() => ro.disconnect());
+  });
+  const leftStack = () => tabs().slice(0, win().start);
+  const rightStack = () => tabs().slice(win().end + 1);
+  const isStacked = (id: string) => {
+    const i = tabs().findIndex((t) => t.id === id);
+    return i < win().start || i > win().end;
+  };
+  const showStack = (el: Element, list: Tab[]) =>
+    showMenuAt(
+      el,
+      list.map((t) => {
+        const l = labels().get(t.id);
+        return {
+          label: `${t.dirty ? "● " : ""}${l?.label ?? fileName(t.path)}`,
+          hint: l?.hint || undefined,
+          run: () => void activateTab(t.id),
+        };
+      }),
+    );
+  const StackButton = (props: { list: Tab[]; side: "left" | "right" }) => (
+    <Show when={props.list.length > 0}>
+      <button
+        type="button"
+        class="tab-stack-button"
+        title={`${props.list.length} more open ${props.list.length === 1 ? "file" : "files"}`}
+        aria-label={`Show ${props.list.length} more open files on the ${props.side}`}
+        classList={{ dirty: props.list.some((t) => t.dirty) }}
+        onClick={(e) => showStack(e.currentTarget, props.list)}
+      >
+        {props.side === "left" ? `${props.list.length}+` : `+${props.list.length}`}
+      </button>
+    </Show>
+  );
+
   const viewerKind = createMemo(() => {
     const t = activeTab();
     return t?.kind === "text" && !t.diff ? viewerFor(t.path) : null;
@@ -243,17 +302,24 @@ export function EditorPane() {
 
   return (
     <section class="pane editor-pane" aria-label="Editor">
-      <div class="pane-tabs editor-tabs" role="tablist">
-        <For each={tabs()} fallback={<span class="pane-tabs-empty">No open files</span>}>
-          {(t) => (
-            <EditorTab
-              tab={t}
-              label={labels().get(t.id)?.label ?? ""}
-              hint={labels().get(t.id)?.hint ?? ""}
-            />
-          )}
-        </For>
+      <div class="pane-tabs editor-tabbar">
+        <div class="editor-tabs" role="tablist" ref={strip}>
+          <StackButton list={leftStack()} side="left" />
+          <For each={tabs()} fallback={<span class="pane-tabs-empty">No open files</span>}>
+            {(t) => (
+              <EditorTab
+                tab={t}
+                label={labels().get(t.id)?.label ?? ""}
+                hint={labels().get(t.id)?.hint ?? ""}
+                stacked={isStacked(t.id)}
+              />
+            )}
+          </For>
+          <StackButton list={rightStack()} side="right" />
+        </div>
+        <EditorToolbar />
       </div>
+      <Breadcrumbs />
       <Show when={activeTab()?.diff ? activeTab() : undefined} keyed>
         {(t) => (
           <div class="pane-body diff-pane">
@@ -340,7 +406,11 @@ export function EditorPane() {
             />
           )}
         </Show>
-        <div class="editor-main" classList={{ split: mode() === "split" }}>
+        <div
+          class="editor-main"
+          classList={{ split: mode() === "split" }}
+          style={{ display: activeTab() ? undefined : "none" }}
+        >
           <div ref={host} class="editor-host" style={{ display: showEditor() ? "flex" : "none" }} />
           <Show
             when={(() => {

@@ -1,0 +1,61 @@
+name: Homebrew
+
+# Publishing a release updates Casks/tergen.rb on the default branch. This
+# repository is its own Homebrew tap, so no extra repo or token is needed.
+# Run it by hand to redo a version.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version without the "v", e.g. 1.0.0
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: homebrew-cask
+  cancel-in-progress: false
+
+jobs:
+  cask:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    steps:
+      # A release event checks out the tag; the cask is committed to the branch.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Version
+        id: version
+        env:
+          RAW: ${{ inputs.version || github.event.release.tag_name }}
+        run: |
+          version="${RAW#v}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a release version: $RAW"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Fill version and checksums
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          scripts/update-cask.sh "$VERSION"
+          ruby -c Casks/tergen.rb
+
+      - name: Commit the cask
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git add Casks/tergen.rb
+          if git diff --cached --quiet; then
+            echo "Cask already at $VERSION"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: cask $VERSION"
+          git push

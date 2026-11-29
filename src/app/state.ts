@@ -4,16 +4,34 @@ import { detectPlatform } from "../commands/keys";
 
 export const platform = detectPlatform();
 
-export type SidebarTab = "files" | "changes" | "history";
+export type SidebarTab = "files" | "search" | "changes" | "history" | "containers" | "agents";
 
 export const [sidebarVisible, setSidebarVisible] = createSignal(true);
 export const [terminalVisible, setTerminalVisible] = createSignal(true);
+/** False in the design's "Terminal" view: the editor pane is hidden, not unmounted. */
+export const [editorVisible, setEditorVisible] = createSignal(true);
+
+/** What the main area shows (design: layout popover → Show). */
+export type LayoutView = "both" | "code" | "terminal";
+
+export function layoutView(): LayoutView {
+  if (!terminalVisible()) return "code";
+  if (!editorVisible()) return "terminal";
+  return "both";
+}
+
+export function setLayoutView(v: LayoutView): void {
+  setTerminalVisible(v !== "code");
+  setEditorVisible(v !== "terminal");
+}
 export const [sidebarTab, setSidebarTab] = createSignal<SidebarTab>("files");
 /** Share of the main area used by the terminal pane. */
 export const [terminalRatio, setTerminalRatio] = createSignal(0.5);
 export const [paletteOpen, setPaletteOpen] = createSignal(false);
 /** What the palette lists: files/commands/lines, or a picker (theme). */
-export const [paletteMode, setPaletteMode] = createSignal<"default" | "theme">("default");
+export const [paletteMode, setPaletteMode] = createSignal<"default" | "theme" | "language">(
+  "default",
+);
 /** Text the palette starts with: "" files, ">" commands, ":" go to line. */
 export const [paletteQuery, setPaletteQuery] = createSignal("");
 
@@ -45,6 +63,8 @@ export function showToast(
   ms = 3200,
   action?: ToastAction,
 ): void {
+  // The same message already on screen: don't stack copies (e.g. a retry loop).
+  if (!action && toasts().some((t) => t.text === text && t.tone === tone && !t.action)) return;
   const id = nextToast++;
   setToasts((t) => [...t, { id, text, tone, action }]);
   setTimeout(() => dismissToast(id), action ? Math.max(ms, 6000) : ms);

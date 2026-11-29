@@ -158,6 +158,8 @@ Some files read better as something other than text. A bar above the editor swit
 | Dockerfile (`Dockerfile`, `Containerfile`, `*.Dockerfile`) | Layers / Source | Stages and instructions, final base, ports, command, user; hints for unpinned base images and root containers. |
 | `.env` files | Variables / Source | Keys with their comments; secret-looking values masked until revealed; empty values flagged; *Copy as .env.example*. |
 | Images (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO) and SVG | Image (SVG: Preview / Source) | Fit / 1:1 / zoom (`Cmd`/`Ctrl` + wheel), checker / dark / light background, size and dimensions; *Send to agent* inserts the path. SVG renders as an image, so its scripts never run. |
+| CSV / TSV (`.csv`, `.tsv`) | Table / Source | Delimiter sniffed (`,` `;` `\|` tab; `.tsv` is tab), quoted and multi-line fields, sticky header, sort by column (numbers numerically), filter rows, uneven rows flagged; row number jumps to its line. First 2,000 rows render, *Show more* for the rest. |
+| HTML (`.html`, `.htm`) | Preview / Split / Source | Live preview in a sandboxed frame: no scripts, forms or network (inline styles and `data:` images show); `<title>` in the status; *Open in Browser* for the full page. |
 
 ---
 
@@ -204,7 +206,7 @@ The diff view is read-only, so single-key actions are safe there:
 
 **Commit:** a message box under the changes list commits the staged changes (`⌘↵`) with your git config and hooks; a refused commit shows the hook's output. *✦ Draft* asks your agent CLI (headless, read-only) for a message from the staged diff, which you edit before committing.
 
-**Not in scope:** commit history, branches, merge conflict resolution, push/pull, PRs.
+**Not in scope:** merge conflict resolution, PRs. The status-bar git popover (design) covers branch switch/create, fetch, pull/push (fast-forward only), stash and a short log.
 
 ### 8.5 Worktree Sessions (V2)
 Several agents can work at once without stepping on each other: *New Session in Worktree…* (session ▾ menu or command palette) starts an agent on its own branch `tergen/<name>` in its own checkout, by default `<repo>.worktrees/<name>` next to the repository (`git.worktreeFolder` moves it).
@@ -361,7 +363,7 @@ On reopening a project:
 - Plugins / extension marketplace
 - Language servers, autocomplete, refactoring, diagnostics, linting UI
 - Debugger, test runner UI, task runner
-- Git history, branches, merges, PRs, hosting integrations (committing staged changes is in, §8.4)
+- Merges, PRs, hosting integrations (commit, branch switch/create, fetch, pull/push and stash are in, via the status-bar git popover)
 - Project-wide indexing
 - Cloud sync, accounts, telemetry by default
 - Remote/SSH workspaces
@@ -397,7 +399,7 @@ On reopening a project:
 - Custom theme files
 - Optional language intelligence (opt-in LSP)
 - ✅ Git worktree per agent session (parallel agents on separate checkouts, §8.5)
-- ✅ Markdown preview, JSON tree, workflow / Dockerfile / `.env` / image viewers (§7.1)
+- ✅ Markdown preview, JSON tree, workflow / Dockerfile / `.env` / CSV / HTML / image viewers (§7.1)
 - Deeper agent integration only where agents expose stable interfaces
 
 ---

@@ -4901,6 +4901,7 @@ dependencies = [
 name = "tergen"
 version = "0.1.0"
 dependencies = [
+ "arboard",
  "log",
  "notify",
  "serde",
@@ -4929,6 +4930,7 @@ dependencies = [
  "notify",
  "nucleo-matcher",
  "portable-pty",
+ "regex",
  "serde",
  "serde_json",
  "tempfile",

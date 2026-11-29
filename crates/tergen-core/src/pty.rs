@@ -238,6 +238,20 @@ impl PtySession {
         }
     }
 
+    /// Process-group leader of the foreground job, if it is not the session's
+    /// own process. Unix only.
+    pub fn foreground_pid(&self) -> Option<u32> {
+        #[cfg(unix)]
+        {
+            let leader = self.master.lock().unwrap().as_ref()?.process_group_leader()?;
+            u32::try_from(leader).ok().filter(|&p| Some(p) != self.pid)
+        }
+        #[cfg(windows)]
+        {
+            None
+        }
+    }
+
     /// Command line (argv, split on spaces) of the foreground program, if it
     /// is not the session's own process. Unix only.
     pub fn foreground_command(&self) -> Option<Vec<String>> {

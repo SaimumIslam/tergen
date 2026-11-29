@@ -294,3 +294,45 @@ export async function trashPath(path = selected()): Promise<void> {
   setSelected(neighbour?.entry.path ?? list[i - 1]?.entry.path ?? null);
   showToast(`Moved ${path.split("/").pop()} to the ${trashName()}.`);
 }
+
+/** Move a file or folder (Cut + Paste); open tabs and expanded folders follow. */
+export async function movePath(from: string, to: string): Promise<void> {
+  await ipc.rename(from, to);
+  renamePath(from, to);
+  remapExpanded(from, to);
+  await Promise.all([loadDir(parentOf(from)), loadDir(parentOf(to))]);
+  setSelected(to);
+}
+
+/** Copy a file or folder (Duplicate, Copy + Paste); selects the copy. */
+export async function copyInto(from: string, to: string): Promise<string> {
+  const made = await ipc.copyPath(from, to, true);
+  await loadDir(parentOf(made));
+  setSelected(made);
+  return made;
+}
+
+/** Folders Expand All opens at most; a huge tree stops there. */
+export const EXPAND_ALL_LIMIT = 300;
+
+/**
+ * Expand `from` and every folder below it, level by level, skipping ignored
+ * folders (node_modules, target, …). Resolves the number of folders opened
+ * and whether it stopped at the limit.
+ */
+export async function expandAll(from = ""): Promise<{ opened: number; truncated: boolean }> {
+  let level = [from];
+  let opened = 0;
+  while (level.length) {
+    const room = EXPAND_ALL_LIMIT - opened;
+    if (room <= 0) return { opened, truncated: true };
+    const batch = level.slice(0, room);
+    await Promise.all(batch.map((p) => expand(p)));
+    opened += batch.length;
+    if (batch.length < level.length) return { opened, truncated: true };
+    level = batch.flatMap((p) =>
+      (dirs[p]?.entries ?? []).filter((e) => e.kind === "dir" && !e.ignored).map((e) => e.path),
+    );
+  }
+  return { opened, truncated: false };
+}

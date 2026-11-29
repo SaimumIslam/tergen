@@ -504,3 +504,31 @@ fn clone_local_repo_reports_progress_and_refuses_existing_folder() {
     assert!(err.to_string().contains("cancelled"), "{err}");
     assert!(!parent.join("stopped").exists());
 }
+
+#[test]
+fn file_history_follows_renames_and_diffs_each_commit() {
+    let Some(f) = Fixture::new() else { return };
+    f.write("server/old.txt", "one\n");
+    f.write("server/other.txt", "x\n");
+    f.commit_all();
+    f.write("server/old.txt", "one\ntwo\n");
+    f.commit_all();
+    f.git(&["mv", "server/old.txt", "server/new.txt"]);
+    f.git(&["commit", "-q", "-m", "rename"]);
+    let repo = Repo::discover(&f.git, &f.root.join("server")).unwrap().unwrap();
+
+    let log = repo.file_log("new.txt", 50).unwrap();
+    assert_eq!(log.len(), 3, "the rename and both earlier commits");
+    assert_eq!(log[0].subject, "rename");
+    assert_eq!(log[0].path, "new.txt");
+    assert_eq!(log[2].path, "old.txt", "project paths, as named back then");
+    assert!(!log[2].author.is_empty(), "author (name varies: another test sets GIT_AUTHOR_NAME)");
+
+    // The middle commit added one line.
+    let d = repo.commit_file_diff(&log[1].hash, &log[1].path).unwrap();
+    assert_eq!((d.added, d.removed), (1, 0));
+    // The root commit diffs against nothing.
+    let first = repo.commit_file_diff(&log[2].hash, &log[2].path).unwrap();
+    assert_eq!(first.added, 1);
+    assert!(repo.commit_file_diff("--evil", "new.txt").is_err());
+}

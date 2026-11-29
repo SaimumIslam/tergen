@@ -119,6 +119,22 @@ export async function pickAndOpen(): Promise<void> {
   if (path) await openProject(path);
 }
 
+/** New empty project: name a folder, create it, open it. */
+export async function createAndOpen(): Promise<void> {
+  const near = recents()
+    .find((r) => r.exists)
+    ?.path.replace(/[\\/][^\\/]+[\\/]?$/, "");
+  const path = await ipc.pickNewFolder(near ? `${near}/untitled` : undefined);
+  if (!path) return;
+  try {
+    await ipc.projectCreate(path);
+  } catch (e) {
+    showToast(`Couldn't create ${path}: ${errorMessage(e)}`, "error", 6000);
+    return;
+  }
+  await openProject(path);
+}
+
 export async function openProject(path: string): Promise<boolean> {
   if (switching) return false;
   switching = true;

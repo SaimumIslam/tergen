@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>tergen static ads</title>
+<link rel="stylesheet" href="../styles.css">
+<style>
+  /* Open as statics.html?c=statement|callout|list&s=square|wide */
+  body { overflow: hidden; }
+  .ad { display: flex; flex-direction: column; justify-content: space-between; gap: 36px; width: 1080px; height: 1080px; padding: 80px; background: var(--bg); }
+  .wide { width: 1200px; height: 100vh; padding: 52px 64px; gap: 22px; }
+  .top { display: flex; align-items: center; gap: 16px; font-size: 34px; font-weight: 600; }
+  .top img { width: 56px; height: 56px; }
+  .wide .top { font-size: 26px; } .wide .top img { width: 40px; height: 40px; }
+  h1 { max-width: none; font-size: 100px; letter-spacing: -0.04em; line-height: 1.04; }
+  .wide h1 { font-size: 68px; }
+  .callout h1, .list h1 { font-size: 72px; } .wide.callout h1, .wide.list h1 { font-size: 46px; }
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 24px; color: var(--muted); font-size: 28px; }
+  .wide .foot { font-size: 20px; }
+  .foot b { padding: 14px 26px; border-radius: 12px; background: var(--text); color: var(--bg); font-weight: 500; white-space: nowrap; }
+  .hunk-art { border: 2px solid var(--blue); border-radius: 18px; overflow: hidden; font: 28px/1.9 var(--mono); }
+  .wide .hunk-art { font-size: 19px; line-height: 1.75; }
+  .hunk-art header { display: flex; gap: 14px; justify-content: flex-end; align-items: center; padding: 14px 18px; background: var(--raised); font: 500 24px var(--sans); }
+  .wide .hunk-art header { font-size: 17px; padding: 9px 14px; }
+  .hunk-art header span { margin-right: auto; color: var(--muted); }
+  .hunk-art header i { padding: 8px 16px; border: 1px solid var(--line-strong); border-radius: 9px; font-style: normal; }
+  .hunk-art header i.go { background: var(--text); color: var(--bg); }
+  .hunk-art p { padding: 0 24px; white-space: pre; border-left: 6px solid transparent; }
+  .hunk-art p.add { background: rgba(143, 209, 143, 0.1); border-color: var(--green); }
+  .hunk-art p.del { background: rgba(240, 138, 138, 0.1); border-color: var(--red); }
+  ol { display: flex; flex-direction: column; }
+  ol li { display: flex; align-items: baseline; gap: 28px; padding: 30px 0; border-top: 1px solid var(--line-strong); font-size: 42px; }
+  .wide ol li { padding: 15px 0; font-size: 28px; }
+  ol b { color: var(--amber); font: 500 0.75em var(--mono); }
+  .statement .accent { color: var(--muted); }
+  .tabs-art .dot { width: 14px; height: 14px; margin-right: 14px; vertical-align: 3px; }
+  .wide .tabs-art .dot { width: 9px; height: 9px; margin-right: 9px; vertical-align: 2px; }
+  .tabs-art { display: flex; flex-wrap: wrap; gap: 18px; }
+  .tabs-art span { padding: 16px 28px; border: 1px solid var(--line-strong); border-radius: 14px; font-size: 30px; }
+  .wide .tabs-art span { padding: 10px 18px; font-size: 20px; }
+  .tabs-art span:last-child { border-color: var(--amber); color: var(--amber); }
+</style>
+</head>
+<body>
+<template id="statement">
+  <h1>Your agent writes.<br><span class="accent">You pick what stays.</span></h1>
+  <div class="tabs-art"><span><i class="dot dot-green"></i>Claude Code</span><span><i class="dot dot-green"></i>Dev server</span><span><i class="dot dot-amber"></i>Codex needs input</span></div>
+</template>
+<template id="callout">
+  <h1>Review agent edits one hunk at a time.</h1>
+  <div class="hunk-art">
+    <header><span>user.ts</span><i>Ask agent  a</i><i>Discard  x</i><i class="go">Stage  s</i></header>
+    <p class="del">- const user = await db.users.find(req.params.id);</p>
+    <p class="add">+ const id = Number(req.params.id);</p>
+    <p class="add">+ if (!Number.isInteger(id)) {</p>
+    <p class="add">+   return res.status(400).end();</p>
+    <p class="add">+ }</p>
+  </div>
+</template>
+<template id="list">
+  <h1>Three agents, one repo, your call.</h1>
+  <ol>
+    <li><b>1</b>Give each agent its own git worktree</li>
+    <li><b>2</b>See which session is waiting for you</li>
+    <li><b>3</b>Bring work back as unstaged changes</li>
+    <li><b>4</b>Stage or discard each hunk</li>
+  </ol>
+</template>
+<main class="ad" id="ad">
+  <div class="top"><img src="../assets/AppIcon.svg" alt="">tergen</div>
+  <div class="foot"><span>Open source · pre-release<br>macOS · Linux · Windows</span><b>Build it from source</b></div>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  const concept = document.getElementById(q.get("c")) ? q.get("c") : "statement";
+  const ad = document.getElementById("ad");
+  ad.classList.add(concept);
+  if (q.get("s") === "wide") ad.classList.add("wide");
+  ad.querySelector(".foot").before(...[...document.getElementById(concept).content.children].map((n) => n.cloneNode(true)));
+</script>
+</body>
+</html>

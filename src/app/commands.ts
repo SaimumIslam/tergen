@@ -24,6 +24,8 @@ import {
   focusArea,
   paletteOpen,
   platform,
+  setEditorVisible,
+  setLayoutView,
   setPaletteMode,
   setPaletteOpen,
   setPaletteQuery,
@@ -35,7 +37,15 @@ import {
   terminalVisible,
 } from "./state";
 
-export const registry = new CommandRegistry();
+/**
+ * One registry for the page's lifetime. Dev hot reload re-runs this module
+ * (and its importers); a fresh empty registry would leave every button that
+ * runs a command dead until a full reload, so the instance lives on
+ * globalThis and re-registration replaces the old commands.
+ */
+const g = globalThis as { __tergenRegistry?: CommandRegistry };
+g.__tergenRegistry ??= new CommandRegistry();
+export const registry: CommandRegistry = g.__tergenRegistry;
 
 /** Defaults with `keybindings.json` on top; rebuilt when the file changes. */
 export const keymap = createRoot(() =>
@@ -84,12 +94,29 @@ export function registerBuiltinCommands(): void {
         setPaletteOpen(true);
       },
     },
+    ...zoomCommands(),
     {
       id: "layout.toggleTerminal",
       category: "View",
       title: "Toggle Terminal",
-      run: () => void setTerminalVisible(!terminalVisible()),
+      run: () => {
+        // Hiding the terminal in the "Terminal" view would leave nothing: show code.
+        if (terminalVisible()) setEditorVisible(true);
+        setTerminalVisible(!terminalVisible());
+      },
     },
+    ...(
+      [
+        ["both", "Show Code and Terminal"],
+        ["code", "Show Code Only"],
+        ["terminal", "Show Terminal Only"],
+      ] as const
+    ).map(([v, title]) => ({
+      id: `layout.view${capitalize(v)}`,
+      category: "View",
+      title,
+      run: () => setLayoutView(v),
+    })),
     ...(["left", "bottom", "right"] as const).map((pos) => ({
       id: `layout.terminal${capitalize(pos)}`,
       category: "View",
@@ -212,14 +239,64 @@ export function registerBuiltinCommands(): void {
     ...commitCommands,
     ...sendCommands,
   ])
-    registry.register(c);
+    registry.register(c, !!import.meta.hot);
 }
 
 /** Move the terminal pane; saved in settings.json so every project uses it. */
 export function setTerminalPosition(pos: Settings["layout.terminalPosition"]): void {
-  setTerminalVisible(true);
+  // Picking a side means "show both" (design).
+  setLayoutView("both");
   if (settings()["layout.terminalPosition"] !== pos)
     void setSetting("layout.terminalPosition", pos);
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// ---------- zoom (the whole window, like a browser) ----------
+
+const ZOOM_KEY = "tergen.zoom";
+const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+
+function savedZoom(): number {
+  try {
+    const z = Number(localStorage.getItem(ZOOM_KEY));
+    return ZOOM_STEPS.includes(z) ? z : 1;
+  } catch {
+    return 1;
+  }
+}
+
+let zoom = savedZoom();
+
+async function setZoom(z: number): Promise<void> {
+  zoom = z;
+  try {
+    localStorage.setItem(ZOOM_KEY, String(z));
+  } catch {
+    // Private mode / blocked storage: zoom just isn't remembered.
+  }
+  try {
+    const { getCurrentWebview } = await import("@tauri-apps/api/webview");
+    await getCurrentWebview().setZoom(z);
+  } catch {
+    // Outside the app (browser dev): no webview zoom.
+  }
+}
+
+/** Re-apply the saved zoom at startup. */
+export function restoreZoom(): void {
+  if (zoom !== 1) void setZoom(zoom);
+}
+
+function zoomCommands() {
+  const step = (dir: 1 | -1) => {
+    const i = ZOOM_STEPS.indexOf(zoom);
+    const next = ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, i + dir))];
+    if (next !== undefined && next !== zoom) void setZoom(next);
+  };
+  return [
+    { id: "view.zoomIn", category: "View", title: "Zoom In", run: () => step(1) },
+    { id: "view.zoomOut", category: "View", title: "Zoom Out", run: () => step(-1) },
+    { id: "view.zoomReset", category: "View", title: "Reset Zoom", run: () => void setZoom(1) },
+  ];
+}

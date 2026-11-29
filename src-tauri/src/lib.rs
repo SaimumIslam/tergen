@@ -2,6 +2,7 @@ mod agents;
 mod baselines;
 mod commands;
 mod commit;
+mod docker;
 mod error;
 mod file_watch;
 mod git;
@@ -81,9 +82,15 @@ pub fn run() {
             sessions::session_resize,
             sessions::session_ack,
             sessions::session_busy,
+            sessions::session_ports,
+            docker::docker_snapshot,
+            agents::agent_limits,
+            docker::docker_action,
+            docker::docker_prune,
             sessions::session_close,
             sessions::profiles_list,
             sessions::terminal_resolve_paths,
+            sessions::clipboard_paste_kind,
             sessions::open_url,
             agents::agent_poll,
             agents::agent_history,
@@ -99,6 +106,7 @@ pub fn run() {
             project::project_launch_path,
             project::recent_list,
             project::recent_remove,
+            project::project_create,
             project::project_state_get,
             project::project_state_set,
             project::fs_list_dir,
@@ -106,6 +114,7 @@ pub fn run() {
             project::fs_create_dir,
             project::fs_rename,
             project::fs_trash,
+            project::fs_copy,
             project::fs_absolute,
             project::fs_reveal,
             project::fs_open_external,
@@ -115,8 +124,20 @@ pub fn run() {
             project::quick_open_search,
             project::search_text,
             project::search_cancel,
+            project::search_replace,
             git::git_status,
             git::git_diff,
+            git::git_remote_info,
+            git::git_branches,
+            git::git_checkout,
+            git::git_create_branch,
+            git::git_fetch,
+            git::git_sync,
+            git::git_stash,
+            git::git_log,
+            git::git_file_log,
+            git::git_commit_file_diff,
+            git::git_permalink,
             git::git_stage_hunk,
             git::git_unstage_hunk,
             git::git_stage_file,

@@ -7,7 +7,7 @@ import type { EditorState, Extension, StateEffect, Text } from "@codemirror/stat
 import type { EditorView } from "@codemirror/view";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce } from "solid-js/store";
-import { showToast } from "../app/state";
+import { setEditorVisible, showToast } from "../app/state";
 import {
   errorMessage,
   type FileContent,
@@ -170,12 +170,25 @@ function onViewUpdate(u: import("@codemirror/view").ViewUpdate) {
       t.rev++;
     });
   }
+  // A click or find match far from the cursor is a place to come back to
+  // (VS Code / Zed). Recorded before the cursor signal moves on.
+  if (u.selectionSet && !u.docChanged && isJump(u)) recordNav();
   if (u.docChanged || u.selectionSet || u.focusChanged) publishCursor(u.state);
   // Every hunk kept or taken: the compare is done.
   if (u.transactions.length && find(id)?.comparing) {
     const chunks = E().getChunks(u.state);
     if (chunks && chunks.chunks.length === 0) queueMicrotask(() => resolveConflict(id, "mine"));
   }
+}
+
+function isJump(u: import("@codemirror/view").ViewUpdate): boolean {
+  if (
+    !u.transactions.some((t) => t.isUserEvent("select.pointer") || t.isUserEvent("select.search"))
+  )
+    return false;
+  const before = u.startState.doc.lineAt(u.startState.selection.main.head).number;
+  const after = u.state.doc.lineAt(u.state.selection.main.head).number;
+  return Math.abs(after - before) >= NAV_NEAR_LINES;
 }
 
 function publishCursor(state: EditorState) {
@@ -378,7 +391,9 @@ async function loadNow(id: string): Promise<void> {
 async function loadLanguage(id: string, lang: LanguageInfo) {
   try {
     const ext = await lang.load();
-    if (find(id)) applyEffects(id, [E().compartments.language.reconfigure(ext)]);
+    // Skip if closed, or the language changed while loading.
+    if (find(id)?.language === lang.name)
+      applyEffects(id, [E().compartments.language.reconfigure(ext)]);
   } catch (e) {
     console.warn(`could not load ${lang.name} grammar`, e);
   }
@@ -407,7 +422,14 @@ export async function openFile(path: string, opts: OpenOptions = {}): Promise<vo
   if (opts.line) {
     // A line means the text: leave a preview for the source.
     showSource(tab.id);
-    goToLine(opts.line, opts.col, opts.length);
+    // The tab switch above is the history entry; the jump inside it isn't another.
+    const was = navigating;
+    navigating = true;
+    try {
+      goToLine(opts.line, opts.col, opts.length);
+    } finally {
+      navigating = was;
+    }
   }
 }
 
@@ -448,10 +470,13 @@ export function openDiff(path: string, staged: boolean, baseline?: string): stri
 export async function activateTab(id: string, focus = true): Promise<void> {
   const tab = find(id);
   if (!tab) return;
+  if (activeTabId() !== id) recordNav();
   update(id, (t) => {
     t.lastActive = ++activationClock;
   });
   setActiveTabId(id);
+  // Opening something in the "Terminal" view brings the editor back.
+  setEditorVisible(true);
   // Errors are retried: the file may exist again (e.g. an agent re-created it).
   if (tab.kind === "unloaded" || tab.kind === "error") await load(id);
   else if (tab.kind === "loading") await loading.get(id);
@@ -554,6 +579,7 @@ export async function closeAllTabs(): Promise<boolean> {
     }
   }
   for (const t of [...store.tabs]) dropTab(t.id);
+  clearNavHistory();
   return true;
 }
 
@@ -876,10 +902,22 @@ export function removePath(path: string): void {
   }
 }
 
+/** Language mode picked by the user (status bar / Change Language Mode); null = plain text. */
+export function setTabLanguage(id: string, lang: LanguageInfo | null): void {
+  if (find(id)?.kind !== "text") return;
+  update(id, (x) => {
+    x.language = lang?.name ?? null;
+  });
+  if (lang) void loadLanguage(id, lang);
+  else applyEffects(id, [E().compartments.language.reconfigure([])]);
+}
+
 // ---------- navigation ----------
 
 export function goToLine(line: number, col = 1, length = 0): void {
   if (!view || !viewTab) return;
+  const at = cursorInfo();
+  if (!at || Math.abs(at.line - line) >= NAV_NEAR_LINES) recordNav();
   const doc = view.state.doc;
   const l = doc.line(Math.min(Math.max(1, line), doc.lines));
   const pos = Math.min(l.from + Math.max(0, col - 1), l.to);
@@ -888,6 +926,96 @@ export function goToLine(line: number, col = 1, length = 0): void {
     effects: E().EditorView.scrollIntoView(pos, { y: "center" }),
   });
   view.focus();
+}
+
+// ---------- back / forward ----------
+
+/** A place in the editor, by path so closed tabs reopen. */
+interface NavEntry {
+  source: FileSource;
+  path: string;
+  diff: { staged: boolean; baseline?: string } | null;
+  line: number;
+  col: number;
+}
+
+const NAV_LIMIT = 50;
+/** Jumps shorter than this within one file are not history entries. */
+const NAV_NEAR_LINES = 10;
+const [navBack, setNavBack] = createSignal<NavEntry[]>([]);
+const [navForward, setNavForward] = createSignal<NavEntry[]>([]);
+/** Set while replaying history (or a jump that's part of one), so it isn't recorded. */
+let navigating = false;
+
+function here(): NavEntry | null {
+  const t = activeTab();
+  if (!t) return null;
+  const c = t.kind === "text" && viewTab === t.id ? cursorInfo() : null;
+  return {
+    source: t.source,
+    path: t.path,
+    diff: t.diff ? { ...t.diff } : null,
+    line: c?.line ?? 1,
+    col: c?.col ?? 1,
+  };
+}
+
+const samePlace = (a: NavEntry, b: NavEntry) =>
+  a.source === b.source &&
+  a.path === b.path &&
+  a.diff?.staged === b.diff?.staged &&
+  a.diff?.baseline === b.diff?.baseline &&
+  Math.abs(a.line - b.line) < NAV_NEAR_LINES;
+
+/** Remember where the editor is, before it moves somewhere else. */
+function recordNav() {
+  if (navigating) return;
+  const h = here();
+  if (!h) return;
+  const back = navBack();
+  const last = back.at(-1);
+  if (!last || !samePlace(last, h)) setNavBack([...back.slice(-(NAV_LIMIT - 1)), h]);
+  setNavForward([]);
+}
+
+export const canGoBack = (): boolean => navBack().length > 0;
+export const canGoForward = (): boolean => navForward().length > 0;
+
+export function clearNavHistory(): void {
+  setNavBack([]);
+  setNavForward([]);
+}
+
+/** Go back (-1) or forward (1) through editor locations. */
+export async function navigate(delta: -1 | 1): Promise<void> {
+  const [from, setFrom, setTo] =
+    delta < 0 ? [navBack, setNavBack, setNavForward] : [navForward, setNavForward, setNavBack];
+  const target = from().at(-1);
+  if (!target) return;
+  setFrom(from().slice(0, -1));
+  const h = here();
+  if (h) setTo((list) => [...list.slice(-(NAV_LIMIT - 1)), h]);
+  navigating = true;
+  try {
+    const d = target.diff;
+    if (d) {
+      const t = store.tabs.find(
+        (x) =>
+          x.diff &&
+          x.path === target.path &&
+          x.diff.staged === d.staged &&
+          x.diff.baseline === d.baseline,
+      );
+      if (t) await activateTab(t.id);
+      else openDiff(target.path, d.staged, d.baseline);
+      return;
+    }
+    await openFile(target.path, { source: target.source });
+    const t = activeTab();
+    if (t?.kind === "text" && viewTab === t.id) goToLine(target.line, target.col);
+  } finally {
+    navigating = false;
+  }
 }
 
 export function openFind(replace: boolean): void {

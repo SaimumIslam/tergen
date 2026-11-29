@@ -1,4 +1,4 @@
-import { For, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import {
   download,
   later,
@@ -42,25 +42,54 @@ export function UpdatePill() {
     ({
       available: "Update",
       downloading: "Downloading…",
-      ready: "Restart to update",
+      ready: "Restart to Update",
       installing: "Installing…",
     })[updatePhase()];
 
+  // × hides the pill for this run (a pending download stays installed next launch).
+  const [closed, setClosed] = createSignal<string | null>(null);
+  const visible = () => showUpdatePill() && closed() !== updateInfo()?.available;
+  const close = () => {
+    setPopoverOpen(false);
+    if (updatePhase() === "available") later();
+    setClosed(updateInfo()?.available ?? null);
+  };
+
   return (
-    <Show when={showUpdatePill()}>
+    <Show when={visible()}>
       <div class="update" ref={root}>
-        <button
-          type="button"
-          class="update-pill"
-          classList={{ open: popoverOpen() }}
-          title={`tergen ${updateInfo()?.available} is available`}
-          aria-haspopup="dialog"
-          aria-expanded={popoverOpen()}
-          onClick={() => setPopoverOpen(!popoverOpen())}
-        >
-          <span class="update-dot" aria-hidden="true" />
-          <span>{label()}</span>
-        </button>
+        <div class="update-pill" classList={{ open: popoverOpen() }}>
+          <button
+            type="button"
+            class="update-main"
+            title={
+              updatePhase() === "ready"
+                ? `Restart into tergen ${updateInfo()?.available}`
+                : `tergen ${updateInfo()?.available} is available`
+            }
+            aria-haspopup={updatePhase() === "ready" ? undefined : "dialog"}
+            aria-expanded={updatePhase() === "ready" ? undefined : popoverOpen()}
+            disabled={updatePhase() === "installing"}
+            onClick={() =>
+              updatePhase() === "ready" ? void restart() : setPopoverOpen(!popoverOpen())
+            }
+          >
+            <svg class="update-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M8 2v8m0 0-3-3m3 3 3-3M3 12.5v.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <span>{label()}</span>
+          </button>
+          <button type="button" class="update-close" title="Dismiss" onClick={close}>
+            ×
+          </button>
+        </div>
         <Show when={popoverOpen()}>
           <div class="update-popover" role="dialog" aria-label="Update available">
             <div class="update-head">

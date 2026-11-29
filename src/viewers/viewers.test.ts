@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { parseCsv, sniffDelimiter, sortRows } from "./csv";
 import { parseDockerfile } from "./dockerfile";
 import { envExample, isSecretKey, parseEnv } from "./env";
+import { previewDoc } from "./html";
 import { jsonPath, parseJson, stringify } from "./json";
 import { viewerFor } from "./kinds";
 import { parseMarkdown } from "./markdown";
@@ -18,6 +20,10 @@ describe("viewerFor", () => {
     expect(viewerFor(".env")).toBe("env");
     expect(viewerFor("server/.env.local")).toBe("env");
     expect(viewerFor("logo.svg")).toBe("svg");
+    expect(viewerFor("data/users.csv")).toBe("csv");
+    expect(viewerFor("export.TSV")).toBe("csv");
+    expect(viewerFor("site/index.html")).toBe("html");
+    expect(viewerFor("old.htm")).toBe("html");
     expect(viewerFor("main.ts")).toBeNull();
   });
 });
@@ -256,5 +262,51 @@ describe("links", () => {
     expect(resolveProjectPath("docs/README.md", "/src/x.ts")).toBe("src/x.ts");
     expect(resolveProjectPath("README.md", "../../etc/passwd")).toBeNull();
     expect(lineFragment("src/x.ts#L12-L20")).toBe(12);
+  });
+});
+
+describe("csv", () => {
+  it("parses quotes, escaped quotes, multi-line fields and CRLF", () => {
+    const t = parseCsv('name,note\r\n"Smith, J","said ""hi"""\r\nAna,"two\nlines"\r\n\r\nBo,x\r\n');
+    expect(t.header).toEqual(["name", "note"]);
+    expect(t.rows).toEqual([
+      ["Smith, J", 'said "hi"'],
+      ["Ana", "two\nlines"],
+      ["Bo", "x"],
+    ]);
+    expect(t.lines).toEqual([2, 3, 6]);
+    expect(t.ragged).toBe(0);
+    expect(t.unterminated).toBe(false);
+  });
+  it("counts uneven rows and open quotes", () => {
+    const t = parseCsv('a,b,c\n1,2\n1,2,3,4\n"open');
+    expect(t.columns).toBe(4);
+    expect(t.ragged).toBe(3);
+    expect(t.unterminated).toBe(true);
+  });
+  it("skips a BOM and handles no trailing newline", () => {
+    expect(parseCsv("\uFEFFa,b\n1,2").header).toEqual(["a", "b"]);
+    expect(parseCsv("a,b\n1,2").rows).toEqual([["1", "2"]]);
+    expect(parseCsv("").header).toEqual([]);
+  });
+  it("sniffs the delimiter", () => {
+    expect(sniffDelimiter("a,b", "x.tsv")).toBe("\t");
+    expect(sniffDelimiter("a;b;c\n1;2;3\n4,5;6;7")).toBe(";");
+    expect(sniffDelimiter("a\tb\n1\t2")).toBe("\t");
+    expect(sniffDelimiter("single column")).toBe(",");
+  });
+  it("sorts numbers numerically, blanks last", () => {
+    const rows = [["10"], ["9"], [""], ["1,200"], ["-3"]];
+    expect(sortRows(rows, 0, 1)).toEqual([4, 1, 0, 3, 2]);
+    expect(sortRows(rows, 0, -1)).toEqual([3, 0, 1, 4, 2]);
+  });
+});
+
+describe("html", () => {
+  it("puts the CSP after the doctype", () => {
+    const d = previewDoc("<!DOCTYPE html><html><body>x</body></html>");
+    expect(d.startsWith('<!DOCTYPE html><meta http-equiv="Content-Security-Policy"')).toBe(true);
+    expect(previewDoc("<p>x</p>").startsWith("<meta")).toBe(true);
+    expect(previewDoc("<p>x</p>")).toContain("default-src 'none'");
   });
 });

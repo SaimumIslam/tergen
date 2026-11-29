@@ -12,6 +12,8 @@ const ROWS: Row[] = [
   ["quickOpen.show", "cmd+p", "ctrl+shift+p"],
   ["quickOpen.commands", "cmd+shift+p", "ctrl+shift+alt+p"],
   ["project.open", "cmd+o", "ctrl+shift+o"],
+  ["project.clone", "cmd+shift+o", "ctrl+shift+alt+o"],
+  ["project.new", "cmd+n", "ctrl+shift+n"],
   ["layout.toggleTerminal", "cmd+j", "ctrl+shift+j"],
   ["session.new", "cmd+t", "ctrl+shift+t"],
   ["session.split", "cmd+\\", "ctrl+shift+\\"],
@@ -21,10 +23,19 @@ const ROWS: Row[] = [
   ["session.previous", "cmd+shift+[", "ctrl+shift+["],
   ["focus.editor", "cmd+1", "ctrl+shift+1"],
   ["focus.terminal", "cmd+2", "ctrl+shift+2"],
+  // Welcome screen only (enabled when no project is open); listed after the
+  // focus keys so they win there.
+  ["project.openRecent1", "cmd+1", "ctrl+shift+1"],
+  ["project.openRecent2", "cmd+2", "ctrl+shift+2"],
+  ["project.openRecent3", "cmd+3", "ctrl+shift+3"],
+  ["project.openRecent4", "cmd+4", "ctrl+shift+4"],
   ["layout.toggleExplorer", "cmd+b", "ctrl+shift+b"],
   ["git.openChanges", "cmd+shift+g", "ctrl+shift+g"],
   ["search.findInFiles", "cmd+shift+f", "ctrl+shift+f"],
   ["settings.show", "cmd+,", "ctrl+,"],
+  ["view.zoomIn", "cmd+=", "ctrl+shift+="],
+  ["view.zoomOut", "cmd+-", "ctrl+shift+-"],
+  ["view.zoomReset", "cmd+0", "ctrl+shift+0"],
   // Terminal (must be terminal-safe: Cmd on macOS, Ctrl+Shift elsewhere).
   // macOS copy/paste come from the Edit menu, so they have no binding here.
   ["session.restart", "cmd+r", "ctrl+shift+r", "terminal"],
@@ -40,12 +51,23 @@ const ROWS: Row[] = [
   ["editor.replace", "cmd+alt+f", "ctrl+h", "editor"],
   ["editor.goToLine", "cmd+l", "ctrl+g", "editor"],
   ["editor.togglePreview", "cmd+shift+v", "ctrl+shift+v", "editor"],
+  ["editor.navigateBack", "ctrl+-", "alt+left", "editor"],
+  ["editor.navigateForward", "ctrl+shift+-", "alt+right", "editor"],
   ["agent.sendSelection", "cmd+enter", "ctrl+enter", "editor"],
   ["agent.sendPath", "cmd+shift+enter", "ctrl+shift+enter", "editor"],
   // Explorer
   ["agent.sendPath", "cmd+shift+enter", "ctrl+shift+enter", "explorer"],
   ["explorer.rename", "enter", "f2", "explorer"],
   ["explorer.delete", "cmd+backspace", "delete", "explorer"],
+  // File clipboard: commands are off while a rename box is open, so these
+  // keys still reach the text field then.
+  ["explorer.copy", "cmd+c", "ctrl+c", "explorer"],
+  ["explorer.cut", "cmd+x", "ctrl+x", "explorer"],
+  ["explorer.paste", "cmd+v", "ctrl+v", "explorer"],
+  ["explorer.duplicate", "cmd+d", "ctrl+d", "explorer"],
+  ["explorer.copyPath", "cmd+alt+c", "ctrl+alt+c", "explorer"],
+  ["explorer.copyRelativePath", "cmd+alt+shift+c", "ctrl+alt+shift+c", "explorer"],
+  ["explorer.reveal", "cmd+alt+r", "ctrl+alt+r", "explorer"],
   // Changes panel (a list, not a text field, so single keys are safe)
   ["git.commitStaged", "cmd+enter", "ctrl+enter", "changes"],
   ["changes.openSelected", "enter", "enter", "changes"],
@@ -67,6 +89,8 @@ const ROWS: Row[] = [
   ["editor.closeTab", "cmd+w", "ctrl+w", "diff"],
   ["editor.nextTab", "ctrl+tab", "ctrl+tab", "diff"],
   ["editor.previousTab", "ctrl+shift+tab", "ctrl+shift+tab", "diff"],
+  ["editor.navigateBack", "ctrl+-", "alt+left", "diff"],
+  ["editor.navigateForward", "ctrl+shift+-", "alt+right", "diff"],
 ];
 
 export function defaultKeybindings(platform: Platform): KeybindingEntry[] {

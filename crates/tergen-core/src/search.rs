@@ -30,6 +30,10 @@ pub struct Query {
     pub regex: bool,
     /// Project-relative folder to search in; empty = the whole project.
     pub scope: Option<String>,
+    /// "files to include": comma-separated globs (`*.ts, src/**`); empty = all.
+    pub include: String,
+    /// "files to exclude": comma-separated globs, on top of .gitignore.
+    pub exclude: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -64,6 +68,65 @@ pub struct SearchResult {
     pub truncated: bool,
     /// A newer search started; this result is partial and should be dropped.
     pub cancelled: bool,
+}
+
+/// Split "a, b ,c" into globs. A bare name like `src` also covers everything
+/// in a folder of that name at any depth (VS Code); `./src` only the root one.
+fn globs(list: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for g in list.split(',').map(str::trim).filter(|g| !g.is_empty()) {
+        let rooted = g.starts_with("./") || g.starts_with('/');
+        let g = g.trim_start_matches("./").trim_end_matches('/');
+        out.push(g.to_string());
+        if !g.ends_with("/**") {
+            out.push(format!("{g}/**"));
+            if !rooted && !g.starts_with("**/") {
+                out.push(format!("**/{g}/**"));
+            }
+        }
+    }
+    out
+}
+
+/// Globs as an `ignore` override rooted at the project; `negate` turns them
+/// into excludes. A whitelist override would also un-ignore .gitignored
+/// files, so includes are only checked per file (see `Filters::wants`).
+fn override_of(
+    root: &Path,
+    list: &str,
+    negate: bool,
+    what: &str,
+) -> Result<Option<ignore::overrides::Override>, String> {
+    let gs = globs(list);
+    if gs.is_empty() {
+        return Ok(None);
+    }
+    let mut b = ignore::overrides::OverrideBuilder::new(root);
+    b.case_insensitive(true).map_err(|e| e.to_string())?;
+    for g in &gs {
+        let g = if negate { format!("!{g}") } else { g.clone() };
+        b.add(&g).map_err(|e| format!("{what}: {e}"))?;
+    }
+    b.build().map(Some).map_err(|e| format!("{what}: {e}"))
+}
+
+/// "files to include" / "files to exclude" for one query.
+struct Filters {
+    include: Option<ignore::overrides::Override>,
+    exclude: Option<ignore::overrides::Override>,
+}
+
+impl Filters {
+    fn new(root: &Path, q: &Query) -> Result<Self, String> {
+        Ok(Self {
+            include: override_of(root, &q.include, false, "files to include")?,
+            exclude: override_of(root, &q.exclude, true, "files to exclude")?,
+        })
+    }
+
+    fn wants(&self, path: &Path) -> bool {
+        self.include.as_ref().is_none_or(|o| o.matched(path, false).is_whitelist())
+    }
 }
 
 /// Build the matcher; the error is shown under the search box.
@@ -147,9 +210,13 @@ pub fn run(
     let truncated = AtomicBool::new(false);
     let cancelled = AtomicBool::new(false);
     let exclude: Vec<String> = exclude.to_vec();
+    let filters = Filters::new(root, q)?;
 
-    ignore::WalkBuilder::new(&start)
-        .hidden(false)
+    let mut walk = ignore::WalkBuilder::new(&start);
+    if let Some(o) = filters.exclude.clone() {
+        walk.overrides(o);
+    }
+    walk.hidden(false)
         .require_git(false)
         .follow_links(false)
         .filter_entry(move |e| {
@@ -163,8 +230,8 @@ pub fn run(
                 .binary_detection(BinaryDetection::quit(b'\x00'))
                 .line_number(true)
                 .build();
-            let (files, total_lines, total_matches, truncated, cancelled) =
-                (&files, &total_lines, &total_matches, &truncated, &cancelled);
+            let (files, total_lines, total_matches, truncated, cancelled, filters) =
+                (&files, &total_lines, &total_matches, &truncated, &cancelled, &filters);
             Box::new(move |entry| {
                 use ignore::WalkState;
                 if stop.load(Ordering::Relaxed) {
@@ -176,7 +243,7 @@ pub fn run(
                     return WalkState::Quit;
                 }
                 let Ok(e) = entry else { return WalkState::Continue };
-                if !e.file_type().is_some_and(|t| t.is_file()) {
+                if !e.file_type().is_some_and(|t| t.is_file()) || !filters.wants(e.path()) {
                     return WalkState::Continue;
                 }
                 if e.metadata().map(|m| m.len() > MAX_FILE_BYTES).unwrap_or(true) {
@@ -228,6 +295,130 @@ pub fn run(
         truncated: truncated.into_inner(),
         cancelled: cancelled.into_inner() || stop.load(Ordering::SeqCst),
     })
+}
+
+/// What to replace: every match in `paths`, or only on `line` (1-based) of
+/// the single path when given.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Replace {
+    pub query: Query,
+    pub replacement: String,
+    /// Keep the matched text's case shape (`FOO` → `BAR`, `Foo` → `Bar`).
+    pub preserve_case: bool,
+    pub paths: Vec<String>,
+    pub line: Option<u64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplaceResult {
+    pub files: usize,
+    pub replaced: usize,
+    /// Paths left alone (not UTF-8, unreadable) with the reason.
+    pub skipped: Vec<[String; 2]>,
+}
+
+/// Same semantics as the search matcher, as a `regex::Regex` that supports
+/// `$1` in the replacement.
+fn replace_regex(q: &Query) -> Result<regex::Regex, String> {
+    let mut pat = if q.regex { q.text.clone() } else { regex::escape(&q.text) };
+    if q.whole_word {
+        // What the search matcher's `word` does: unlike `\b`, a match may start
+        // or end with a non-word character (`-x`).
+        pat = format!(r"\b{{start-half}}(?:{pat})\b{{end-half}}");
+    }
+    regex::RegexBuilder::new(&pat)
+        .case_insensitive(!q.case_sensitive)
+        .multi_line(true)
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+fn match_case(found: &str, with: String) -> String {
+    let letters = || found.chars().filter(|c| c.is_alphabetic());
+    if letters().next().is_none() {
+        return with;
+    }
+    if letters().all(char::is_uppercase) && letters().count() > 1 {
+        return with.to_uppercase();
+    }
+    if letters().all(char::is_lowercase) {
+        return with.to_lowercase();
+    }
+    if found.chars().next().is_some_and(char::is_uppercase) {
+        let mut c = with.chars();
+        return c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect());
+    }
+    with
+}
+
+/// Replace one line's matches (no terminator); returns the count.
+fn replace_line(re: &regex::Regex, r: &Replace, line: &str, out: &mut String) -> usize {
+    let mut n = 0;
+    let mut at = 0;
+    for caps in re.captures_iter(line) {
+        let m = caps.get(0).expect("group 0");
+        if m.is_empty() {
+            continue;
+        }
+        out.push_str(&line[at..m.start()]);
+        let mut with = String::new();
+        if r.query.regex {
+            caps.expand(&r.replacement, &mut with);
+        } else {
+            with.push_str(&r.replacement);
+        }
+        if r.preserve_case {
+            with = match_case(m.as_str(), with);
+        }
+        out.push_str(&with);
+        at = m.end();
+        n += 1;
+    }
+    out.push_str(&line[at..]);
+    n
+}
+
+/// Rewrite matches in files (search panel "Replace"). Matches line by line,
+/// like the search, and keeps line endings and BOMs untouched.
+pub fn replace(root: &Path, r: &Replace) -> Result<ReplaceResult, String> {
+    if r.query.text.is_empty() {
+        return Ok(ReplaceResult::default());
+    }
+    let re = replace_regex(&r.query)?;
+    let mut res = ReplaceResult::default();
+    for rel in &r.paths {
+        let path = crate::workspace::resolve(root, rel).map_err(|e| e.to_string())?;
+        let text = match std::fs::read(&path).map(String::from_utf8) {
+            Ok(Ok(t)) if !t.contains('\0') => t,
+            Ok(_) => {
+                res.skipped.push([rel.clone(), "binary or not UTF-8".into()]);
+                continue;
+            }
+            Err(e) => {
+                res.skipped.push([rel.clone(), e.to_string()]);
+                continue;
+            }
+        };
+        let mut out = String::with_capacity(text.len());
+        let mut n = 0;
+        for (i, raw) in text.split_inclusive('\n').enumerate() {
+            let body = raw.trim_end_matches(['\n', '\r']);
+            if r.line.is_some_and(|l| l != i as u64 + 1) {
+                out.push_str(raw);
+                continue;
+            }
+            n += replace_line(&re, r, body, &mut out);
+            out.push_str(&raw[body.len()..]);
+        }
+        if n > 0 {
+            crate::workspace::write_bytes(root, rel, out.as_bytes()).map_err(|e| e.to_string())?;
+            res.files += 1;
+            res.replaced += n;
+        }
+    }
+    Ok(res)
 }
 
 #[cfg(test)]
@@ -340,5 +531,73 @@ mod tests {
         assert_eq!(r.files[0].lines.len(), MAX_LINES_PER_FILE);
         assert_eq!(r.files[0].matches, MAX_LINES_PER_FILE + 10);
         assert!(r.truncated);
+    }
+
+    fn rep(text: &str, with: &str, path: &str) -> Replace {
+        Replace {
+            query: q(text),
+            replacement: with.into(),
+            paths: vec![path.into()],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn replaces_in_files_keeping_line_endings() {
+        let dir = project();
+        let r = replace(dir.path(), &rep("foo", "bar", "src/deep/b.rs")).unwrap();
+        assert_eq!((r.files, r.replaced), (1, 1));
+        assert_eq!(
+            fs::read_to_string(dir.path().join("src/deep/b.rs")).unwrap(),
+            "fn bar() {}\r\n"
+        );
+        // Only one line; case preserved; regex groups.
+        let mut one = rep("foo", "qux", "src/a.ts");
+        one.line = Some(2);
+        one.preserve_case = true;
+        assert_eq!(replace(dir.path(), &one).unwrap().replaced, 3);
+        let a = fs::read_to_string(dir.path().join("src/a.ts")).unwrap();
+        assert_eq!(a, "const Foo = 1;\n  let qux = Qux + qux;\nfoobar\n");
+        let mut re = rep("(f)oo(bar)", "$2$1", "src/a.ts");
+        re.query.regex = true;
+        assert_eq!(replace(dir.path(), &re).unwrap().replaced, 1);
+        assert!(fs::read_to_string(dir.path().join("src/a.ts")).unwrap().ends_with("barf\n"));
+        let bin = replace(dir.path(), &rep("foo", "x", "bin.dat")).unwrap();
+        assert_eq!(bin.skipped.len(), 1);
+    }
+
+    #[test]
+    fn whole_word_replace_matches_the_search() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("a.txt"), "run -x\na-x\n").unwrap();
+        let word = Query { whole_word: true, ..q("-x") };
+        let found = run(dir.path(), &word, &[]).unwrap();
+        assert_eq!(found.files[0].lines.iter().map(|l| l.line).collect::<Vec<_>>(), [1]);
+        let mut r = rep("-x", "-y", "a.txt");
+        r.query.whole_word = true;
+        assert_eq!(replace(dir.path(), &r).unwrap().replaced, 1);
+        assert_eq!(fs::read_to_string(dir.path().join("a.txt")).unwrap(), "run -y\na-x\n");
+    }
+
+    #[test]
+    fn folder_globs_match_nested_folders() {
+        let dir = project();
+        let deep = Query { include: "deep".into(), ..q("foo") };
+        let r = run(dir.path(), &deep, &exclude()).unwrap();
+        assert_eq!(r.files.iter().map(|f| &f.path[..]).collect::<Vec<_>>(), ["src/deep/b.rs"]);
+        let rooted = Query { include: "./deep".into(), ..q("foo") };
+        assert!(run(dir.path(), &rooted, &exclude()).unwrap().files.is_empty());
+    }
+
+    #[test]
+    fn include_and_exclude_globs() {
+        let dir = project();
+        let only_ts = Query { include: "*.ts".into(), ..q("foo") };
+        let r = run(dir.path(), &only_ts, &exclude()).unwrap();
+        assert!(r.files.iter().all(|f| f.path.ends_with(".ts")) && !r.files.is_empty());
+        let no_src = Query { exclude: "src".into(), ..q("foo") };
+        let r = run(dir.path(), &no_src, &exclude()).unwrap();
+        assert!(r.files.iter().all(|f| !f.path.starts_with("src/")));
+        assert!(!r.files.is_empty());
     }
 }

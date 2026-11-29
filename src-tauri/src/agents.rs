@@ -210,3 +210,28 @@ pub fn agent_history(state: tauri::State<'_, AppState>) -> Vec<HistoryEntry> {
 }
 
 pub type Agents = HashMap<u32, AgentSlot>;
+
+/// Account usage limits the agents log (Agents view). Codex only: Claude
+/// Code doesn't write its plan limits to disk.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentLimits {
+    pub agent: &'static str,
+    pub limits: Vec<tergen_core::agents::RateLimit>,
+    /// When the transcript holding them was written (ms).
+    pub observed_at: u64,
+}
+
+#[tauri::command]
+pub async fn agent_limits() -> crate::error::IpcResult<Vec<AgentLimits>> {
+    crate::project::blocking(|| {
+        let mut out = Vec::new();
+        if let Some((limits, observed_at)) =
+            tergen_core::agents::codex::latest_limits(&dirs().codex)
+        {
+            out.push(AgentLimits { agent: "Codex", limits, observed_at });
+        }
+        Ok(out)
+    })
+    .await
+}

@@ -9,7 +9,7 @@
 import { createSignal } from "solid-js";
 import { inTauri, ipc } from "../ipc";
 import { project } from "../project/store";
-import { shellQuote } from "./context";
+import { relativeTo, shellQuote } from "./context";
 import { send, sendContents, sendPath } from "./send";
 import { sessionAt, sessionName } from "./sessions";
 
@@ -107,14 +107,8 @@ export function startPathDrag(e: PointerEvent, path: string, isDir: boolean): vo
 }
 
 function relativeToProject(abs: string): string | null {
-  const root = project()?.root.replace(/\\/g, "/").replace(/\/+$/, "");
-  const p = abs.replace(/\\/g, "/");
-  if (!root) return null;
-  const lower = /^[a-z]:/i.test(p);
-  const inside = lower
-    ? p.toLowerCase().startsWith(`${root.toLowerCase()}/`)
-    : p.startsWith(`${root}/`);
-  return inside ? p.slice(root.length + 1) : null;
+  const root = project()?.root;
+  return root ? relativeTo(root, abs) : null;
 }
 
 /** OS file drops onto a terminal session. */

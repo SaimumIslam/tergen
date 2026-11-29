@@ -21,6 +21,7 @@ import {
 import { project } from "../project/store";
 import { settings } from "../settings/store";
 import { activeTheme } from "../theme/active";
+import { pathFrom, relativeTo, shellQuote } from "./context";
 import { nextDefaultName } from "./format";
 import { cwdFromOsc7, findLinks, notificationFromOsc } from "./links";
 import { profileById, shortName } from "./profiles";
@@ -255,6 +256,25 @@ export function newSession(
   return id;
 }
 
+/**
+ * Open a shell tab named `name` and run `command` in it once the shell is up
+ * (Containers view: logs, attach a shell, run an image).
+ */
+export function runInTerminal(command: string, name: string): string {
+  const id = newSession({ cwd: project()?.root, customName: name });
+  let tries = 0;
+  const go = () => {
+    const s = find(id);
+    if (s?.status === "running" && s.backendId !== undefined) {
+      // A little delay so the prompt is drawn before the command echoes.
+      const backend = s.backendId;
+      setTimeout(() => ipc.sessionWrite(backend, { data: `${command}\r` }).catch(() => {}), 150);
+    } else if (s && ++tries < 100) setTimeout(go, 100);
+  };
+  go();
+  return id;
+}
+
 /** Start a restored (idle) session. */
 export function startSession(id: string): void {
   const s = find(id);
@@ -295,6 +315,18 @@ export async function attach(id: string, host: HTMLElement): Promise<void> {
   term.loadAddon(unicode);
   term.unicode.activeVersion = "11";
   term.open(host);
+  // Copied files paste as paths; images go to the agent (see pasteInto).
+  // Capture phase: runs before xterm's own textarea handler.
+  host.addEventListener(
+    "paste",
+    (e) => {
+      const text = e.clipboardData?.getData("text/plain") ?? "";
+      e.preventDefault();
+      e.stopPropagation();
+      void pasteInto(id, term, text);
+    },
+    true,
+  );
   try {
     const webgl = new WebglAddon();
     webgl.onContextLoss(() => webgl.dispose()); // falls back to the DOM renderer
@@ -434,6 +466,64 @@ export function restartSession(id: string): void {
   rt.term.focus();
 }
 
+/** Send Ctrl+C to the session's foreground program (servers popover: Stop). */
+export function interruptSession(id: string): void {
+  const s = find(id);
+  if (s?.status === "running" && s.backendId !== undefined)
+    ipc.sessionWrite(s.backendId, { data: "\x03" }).catch(() => {});
+}
+
+/** Sessions with a server restart in progress (a second click is ignored). */
+const restarting = new Set<string>();
+
+/** Poll every 100ms until `done`, for up to `ms`. */
+async function until(done: () => boolean | Promise<boolean>, ms: number): Promise<boolean> {
+  for (let waited = 0; waited < ms; waited += 100) {
+    await new Promise((r) => setTimeout(r, 100));
+    if (await done()) return true;
+  }
+  return false;
+}
+
+/**
+ * Restart a server (servers popover). In a shell: only when the server is the
+ * foreground job. Ctrl+C, wait for it to exit, then run the last command again
+ * (↑ Enter). Otherwise the last history entry is some other command, so nothing
+ * is sent. A profile process: Ctrl+C, then restart it once it has exited.
+ */
+export async function restartServer(id: string): Promise<void> {
+  const s = find(id);
+  if (!s || s.backendId === undefined || restarting.has(id)) return;
+  const backend = s.backendId;
+  restarting.add(id);
+  try {
+    if (s.profileId !== "shell") {
+      interruptSession(id);
+      if (await until(() => find(id)?.status === "exited", 3000)) restartSession(id);
+      return;
+    }
+    // Asked now: the popover's last poll may be seconds old.
+    const [server] = await ipc.sessionPorts([backend]);
+    if (!server?.foreground) {
+      showToast("The server isn't the terminal's foreground job. Restart it by hand.", "warn");
+      return;
+    }
+    interruptSession(id);
+    const idle = async () => (await ipc.sessionBusy(backend)) === null;
+    if (!(await until(idle, 5000))) {
+      showToast("The server didn't stop, so it wasn't restarted.", "warn");
+      return;
+    }
+    // A little delay so the prompt is drawn first.
+    await new Promise((r) => setTimeout(r, 200));
+    if (find(id)?.status === "running") await ipc.sessionWrite(backend, { data: "\x1b[A\r" });
+  } catch (e) {
+    showToast(errorMessage(e), "error");
+  } finally {
+    restarting.delete(id);
+  }
+}
+
 /**
  * Close a tab. A running session with a busy foreground program (anything
  * but the idle shell) asks first, unless `force`.
@@ -547,10 +637,36 @@ export async function copySelection(): Promise<void> {
 export async function pasteClipboard(): Promise<void> {
   const id = activeId();
   const rt = id ? runtimes.get(id) : undefined;
-  if (!rt) return;
+  if (!id || !rt) return;
   const text = await ipc.clipboardRead().catch(() => "");
-  // term.paste applies bracketed paste when the program asked for it.
-  if (text) rt.term.paste(text);
+  await pasteInto(id, rt.term, text);
+}
+
+/**
+ * Paste the clipboard. Copied files insert their quoted paths (relative to the
+ * session's directory when inside the project). An image (no text) sends an
+ * empty bracketed paste, the signal agents like Claude Code use to read the
+ * image from the clipboard themselves, as in VS Code's terminal. Otherwise
+ * `text` pastes; term.paste applies bracketed paste when the program asked
+ * for it.
+ */
+async function pasteInto(id: string, term: Terminal, text: string): Promise<void> {
+  const clip = await ipc.clipboardPasteKind().catch(() => ({ kind: "text" }) as const);
+  if (clip.kind === "files") {
+    const root = project()?.root;
+    const cwd = find(id)?.cwd;
+    const quoted = clip.paths.map((p) => {
+      const rel = root ? relativeTo(root, p) : null;
+      return shellQuote(root && rel ? pathFrom(rel, root, cwd) : p);
+    });
+    term.paste(`${quoted.join(" ")} `);
+    return;
+  }
+  if (clip.kind === "image") {
+    if (term.modes.bracketedPasteMode) term.input("\x1b[200~\x1b[201~", true);
+    return;
+  }
+  if (text) term.paste(text);
 }
 
 // ---------- attention, cwd (features.md §3.4) ----------

@@ -1,7 +1,7 @@
-import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
 import { PlanCard } from "../agents/PlanCard";
 import { keymap, registry } from "../app/commands";
-import { afterPaint, platform, showToast } from "../app/state";
+import { afterPaint, layoutView, platform, setLayoutView, showToast } from "../app/state";
 import { formatChord } from "../commands/keys";
 import { ipc } from "../ipc";
 import { type MenuItem, showMenuAt } from "../layout/Menu";
@@ -31,6 +31,7 @@ import {
   split,
   startSession,
 } from "./sessions";
+import { TerminalFooter } from "./TerminalFooter";
 
 const key = (command: string) => formatChord(keymap().chordFor(command) ?? "", platform);
 
@@ -151,7 +152,10 @@ function Tab(props: { session: Session }) {
             : sessionName(s())
       }
     >
-      <span class={statusClass(s())} />
+      <span class="session-icon" title={s().status}>
+        {TERMINAL_ICON()}
+        <span class={`${statusClass(s())} session-dot`} />
+      </span>
       <Show when={s().worktree}>
         <span class="glyph-branch session-worktree" title={s().worktree?.branch} />
       </Show>
@@ -160,7 +164,7 @@ function Tab(props: { session: Session }) {
       </Show>
       <Show
         when={renamingId() === s().id}
-        fallback={<span class="session-tab-name">{sessionName(s())}</span>}
+        fallback={<span class="session-tab-name">{tabLabel(s())}</span>}
       >
         <input
           ref={(el) => {
@@ -184,9 +188,6 @@ function Tab(props: { session: Session }) {
           aria-label="Session name"
         />
       </Show>
-      <Show when={s().profile !== sessionName(s()) && !sessionName(s()).startsWith(s().profile)}>
-        <span class="session-profile">{s().profile}</span>
-      </Show>
       <button
         type="button"
         class="session-close"
@@ -197,11 +198,49 @@ function Tab(props: { session: Session }) {
           void closeSession(s().id);
         }}
       >
-        ×
+        <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M4 4l8 8M12 4l-8 8" />
+        </svg>
       </button>
     </div>
   );
 }
+
+const folderName = (p?: string) => (p ? (p.replace(/\/+$/, "").split("/").pop() ?? p) : "");
+
+/** "tergen — claude": folder, then the program; a custom name wins. */
+function tabLabel(s: Session): string {
+  if (s.customName) return s.customName;
+  const folder = folderName(s.cwd ?? s.startCwd ?? project()?.root);
+  const program = s.defaultName.toLowerCase();
+  return folder ? `${folder} — ${program}` : program;
+}
+
+const svg16 = (children: () => JSX.Element) => () => (
+  <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true">
+    {children()}
+  </svg>
+);
+const TERMINAL_ICON = () => (
+  <svg class="session-glyph" viewBox="0 0 16 16" aria-hidden="true">
+    <rect x="1" y="2" width="14" height="12" rx="2.5" class="bg" />
+    <path d="M4.5 6l2 2-2 2M8.5 10.5h3" class="fg" />
+  </svg>
+);
+const TOOL_ICONS = {
+  plus: svg16(() => <path d="M8 2.5v11M2.5 8h11" />),
+  agent: svg16(() => (
+    <path d="M6.5 2.5 7.6 5.9 11 7 7.6 8.1 6.5 11.5 5.4 8.1 2 7l3.4-1.1zM12 10l.6 1.6 1.4.4-1.4.5L12 14l-.6-1.5-1.4-.5 1.4-.4z" />
+  )),
+  split: svg16(() => (
+    <>
+      <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+      <path d="M8 2.5v11" />
+    </>
+  )),
+  maximize: svg16(() => <path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" />),
+  restore: svg16(() => <path d="M13.5 2.5 9 7M9 3v4h4M2.5 13.5 7 9M7 13V9H3" />),
+};
 
 function ExitBar(props: { session: Session }) {
   const s = () => props.session;
@@ -374,12 +413,74 @@ function FailedPanel(props: { session: Session }) {
   );
 }
 
+/* ---------- Split pane sizing ---------- */
+
+/** Flex weight per split pane (row layouts: 2–3 panes). */
+const [paneWeights, setPaneWeights] = createSignal<number[]>([]);
+/** Column / row share of the first track in the 2 × 2 grid (4 panes). */
+const [gridRatio, setGridRatio] = createSignal({ col: 0.5, row: 0.5 });
+const MIN_PANE_PX = 120;
+
+function startDrag(e: PointerEvent, cls: string, move: (ev: PointerEvent) => void) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const handle = e.currentTarget as HTMLElement;
+  handle.setPointerCapture(e.pointerId);
+  document.body.classList.add(cls);
+  const up = () => {
+    handle.removeEventListener("pointermove", move);
+    document.body.classList.remove(cls);
+  };
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", up, { once: true });
+  handle.addEventListener("pointercancel", up, { once: true });
+}
+
+/** Drag the boundary between pane `index - 1` and pane `index` (row layout). */
+function dragPaneEdge(e: PointerEvent, index: number) {
+  const slot = (e.currentTarget as HTMLElement).closest(".terminal-slot");
+  const body = slot?.parentElement;
+  const prev = body?.querySelector<HTMLElement>(`[data-pane="${index - 1}"]`);
+  if (!slot || !prev) return;
+  const a = prev.getBoundingClientRect();
+  const b = slot.getBoundingClientRect();
+  const px = a.width + b.width;
+  const w = paneWeights();
+  const total = (w[index - 1] ?? 1) + (w[index] ?? 1);
+  startDrag(e, "resizing", (ev) => {
+    const left = Math.min(px - MIN_PANE_PX, Math.max(MIN_PANE_PX, ev.clientX - a.left));
+    const next = [...paneWeights()];
+    next[index - 1] = (total * left) / px;
+    next[index] = total - (next[index - 1] ?? 0);
+    setPaneWeights(next);
+  });
+}
+
+/** Drag a track boundary of the 2 × 2 grid. */
+function dragGrid(e: PointerEvent, axis: "col" | "row") {
+  const body = (e.currentTarget as HTMLElement).closest(".terminal-body");
+  if (!body) return;
+  const r = body.getBoundingClientRect();
+  const clamp = (v: number) => Math.min(0.85, Math.max(0.15, v));
+  startDrag(e, axis === "col" ? "resizing" : "resizing-rows", (ev) => {
+    const v = axis === "col" ? (ev.clientX - r.left) / r.width : (ev.clientY - r.top) / r.height;
+    setGridRatio({ ...gridRatio(), [axis]: clamp(v) });
+  });
+}
+
+function resetSplitSizes() {
+  setPaneWeights(paneWeights().map(() => 1));
+  setGridRatio({ col: 0.5, row: 0.5 });
+}
+
 function TerminalHost(props: { session: Session }) {
   let host!: HTMLDivElement;
   // Mount after the first frame so the window paints before xterm starts.
   onMount(() => afterPaint(() => void attach(props.session.id, host)));
   const visible = () => isVisible(props.session.id);
   const pane = () => split()?.indexOf(props.session.id) ?? -1;
+  const grid = () => (split()?.length ?? 0) >= 4;
   return (
     <div
       class="terminal-slot"
@@ -390,8 +491,32 @@ function TerminalHost(props: { session: Session }) {
       }}
       data-session={props.session.id}
       data-pane={pane() >= 0 ? pane() : undefined}
-      style={{ display: visible() ? "flex" : "none", order: Math.max(0, pane()) }}
+      style={{
+        display: visible() ? "flex" : "none",
+        order: Math.max(0, pane()),
+        flex: pane() >= 0 && !grid() ? `${paneWeights()[pane()] ?? 1} 1 0` : undefined,
+      }}
     >
+      <Show when={pane() > 0 && (!grid() || pane() % 2 === 1)}>
+        {/* biome-ignore lint/a11y/useSemanticElements: resizer */}
+        <div
+          class="split-handle col"
+          role="separator"
+          aria-orientation="vertical"
+          onPointerDown={(e) => (grid() ? dragGrid(e, "col") : dragPaneEdge(e, pane()))}
+          onDblClick={resetSplitSizes}
+        />
+      </Show>
+      <Show when={grid() && pane() >= 2}>
+        {/* biome-ignore lint/a11y/useSemanticElements: resizer */}
+        <div
+          class="split-handle row"
+          role="separator"
+          aria-orientation="horizontal"
+          onPointerDown={(e) => dragGrid(e, "row")}
+          onDblClick={resetSplitSizes}
+        />
+      </Show>
       <Show when={pane() >= 0}>
         <div class="split-title">
           <span class={statusClass(props.session)} aria-hidden="true" />
@@ -437,6 +562,17 @@ export function TerminalPane() {
     onCleanup(() => ro.disconnect());
   });
 
+  // New pane count → equal sizes.
+  createEffect(
+    on(
+      () => split()?.length ?? 0,
+      (n) => {
+        setPaneWeights(Array.from({ length: n }, () => 1));
+        setGridRatio({ col: 0.5, row: 0.5 });
+      },
+    ),
+  );
+
   return (
     <section class="pane terminal-pane" aria-label="Terminal">
       <div class="pane-tabs">
@@ -451,52 +587,76 @@ export function TerminalPane() {
         >
           <For each={sessions()}>{(s) => <Tab session={s} />}</For>
         </div>
-        <button
-          type="button"
-          class="icon-button new-session"
-          title={`New session (${key("session.new")})`}
-          aria-label="New session"
-          onClick={() => registry.execute("session.new")}
-        >
-          +
-        </button>
-        <button
-          type="button"
-          class="icon-button"
-          classList={{ active: !!split() }}
-          title={
-            (split()?.length ?? 1) >= MAX_SPLIT
-              ? `Unsplit terminal (${key("session.unsplit")})`
-              : `Split terminal (${key("session.split")}) · right-click to unsplit`
-          }
-          aria-label="Split terminal"
-          aria-pressed={!!split()}
-          onClick={() =>
-            registry.execute(
-              (split()?.length ?? 1) >= MAX_SPLIT ? "session.unsplit" : "session.split",
-            )
-          }
-          onContextMenu={(e) => {
-            e.preventDefault();
-            registry.execute("session.unsplit");
-          }}
-        >
-          ◫
-        </button>
-        <button
-          type="button"
-          class="icon-button new-session-menu"
-          title="New session with profile"
-          aria-label="New session with profile"
-          aria-haspopup="menu"
-          onClick={(e) => void profileMenu(e.currentTarget)}
-        >
-          ▾
-        </button>
+        <div class="pane-toolbar">
+          <button
+            type="button"
+            class="mini-button pane-tool"
+            title={`New Terminal (${key("session.new")}) · right-click for profiles`}
+            aria-label="New session"
+            onClick={() => registry.execute("session.new")}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              void profileMenu(e.currentTarget);
+            }}
+          >
+            {TOOL_ICONS.plus()}
+          </button>
+          <button
+            type="button"
+            class="mini-button pane-tool"
+            title="New Agent Session…"
+            aria-label="New agent session"
+            aria-haspopup="menu"
+            onClick={(e) => void profileMenu(e.currentTarget)}
+          >
+            {TOOL_ICONS.agent()}
+          </button>
+          <button
+            type="button"
+            class="mini-button pane-tool"
+            classList={{ on: !!split() }}
+            title={
+              (split()?.length ?? 1) >= MAX_SPLIT
+                ? `Unsplit Terminal (${key("session.unsplit")})`
+                : `Split Terminal (${key("session.split")}) · right-click to unsplit`
+            }
+            aria-label="Split terminal"
+            aria-pressed={!!split()}
+            onClick={() =>
+              registry.execute(
+                (split()?.length ?? 1) >= MAX_SPLIT ? "session.unsplit" : "session.split",
+              )
+            }
+            onContextMenu={(e) => {
+              e.preventDefault();
+              registry.execute("session.unsplit");
+            }}
+          >
+            {TOOL_ICONS.split()}
+          </button>
+          <button
+            type="button"
+            class="mini-button pane-tool"
+            title={layoutView() === "terminal" ? "Restore Panel Size" : "Maximize Terminal"}
+            aria-label="Maximize terminal"
+            aria-pressed={layoutView() === "terminal"}
+            onClick={() => setLayoutView(layoutView() === "terminal" ? "both" : "terminal")}
+          >
+            {layoutView() === "terminal" ? TOOL_ICONS.restore() : TOOL_ICONS.maximize()}
+          </button>
+        </div>
       </div>
       <div
         class="pane-body terminal-body"
         classList={{ [`split-${split()?.length ?? 0}`]: !!split() }}
+        style={
+          (split()?.length ?? 0) >= 4
+            ? {
+                "grid-template-columns": `${gridRatio().col}fr ${1 - gridRatio().col}fr`,
+                "grid-template-rows": `${gridRatio().row}fr ${1 - gridRatio().row}fr`,
+              }
+            : undefined
+        }
         data-scope="terminal"
       >
         <For each={sessions()}>{(s) => <TerminalHost session={s} />}</For>
@@ -504,12 +664,17 @@ export function TerminalPane() {
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focus target when no session exists */}
           <div class="empty" tabIndex={0}>
             <p>No terminal sessions.</p>
-            <p class="hint">
-              New session <kbd>{key("session.new")}</kbd>
-            </p>
+            <button
+              type="button"
+              class="btn primary empty-action"
+              onClick={() => registry.execute("session.new")}
+            >
+              New Session <kbd>{key("session.new")}</kbd>
+            </button>
           </div>
         </Show>
       </div>
+      <TerminalFooter />
     </section>
   );
 }

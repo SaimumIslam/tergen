@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { contextPercent, formatAgo, formatCost, formatTokens, shortModel } from "./format";
+import {
+  contextPercent,
+  formatAgo,
+  formatCost,
+  formatLeft,
+  formatTokens,
+  limitName,
+  shortModel,
+} from "./format";
 
 describe("agent formatting", () => {
   it("formats tokens", () => {
@@ -30,5 +38,18 @@ describe("agent formatting", () => {
     expect(formatAgo(1000, 30_000)).toBe("just now");
     expect(formatAgo(0, 5 * 60_000)).toBe("5m ago");
     expect(formatAgo(0, 3 * 3600_000)).toBe("3h ago");
+  });
+});
+
+describe("limits", () => {
+  it("names the plan window", () => {
+    expect(limitName("plus", 300)).toBe("Plus plan · 5-hour window");
+    expect(limitName("free", 10_080)).toBe("Free plan · weekly");
+    expect(limitName(null, null)).toBe("Plan");
+  });
+  it("formats time left", () => {
+    expect(formatLeft(38 * 60_000)).toBe("38m");
+    expect(formatLeft((2 * 60 + 14) * 60_000)).toBe("2h 14m");
+    expect(formatLeft(76 * 3_600_000)).toBe("3d 4h");
   });
 });

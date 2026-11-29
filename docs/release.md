@@ -1,11 +1,15 @@
 # Releasing tergen
 
-Push a tag `vX.Y.Z` (matching `version` in `src-tauri/tauri.conf.json` and
-`src-tauri/Cargo.toml`). `.github/workflows/release.yml` builds every OS with
-`--features updater --config src-tauri/tauri.release.conf.json` and publishes a
-**draft** GitHub release with the installers and `latest.json` (the updater
-manifest). Check the draft, then publish it: the updater only sees published
-releases.
+Push a tag `vX.Y.Z` (matching `version` in `src-tauri/tauri.conf.json`,
+`src-tauri/Cargo.toml` and `package.json`; the workflow checks).
+`.github/workflows/release.yml` builds every OS and collects the installers in a
+**draft** GitHub release. Check the draft, then publish it: the website's
+download buttons, the install script, Homebrew and the updater only see
+published releases. Running the workflow by hand drafts a release for the
+current version.
+
+The updater key (step 1) is required. The signing secrets (steps 2 and 3) are
+optional: without them the installers are still built, but unsigned.
 
 | OS | Artifacts |
 |---|---|
@@ -15,19 +19,20 @@ releases.
 
 ## One-time setup
 
-Nothing below can be done from the repo; each needs an account or a key you own.
+Each of these needs an account or a key you own.
 
-### 1. Updater key (required)
+### 1. Updater key (for auto-update)
 
 ```sh
 pnpm tauri signer generate -w ~/.tauri/tergen.key
 ```
 
-- Repository **variable** `TAURI_UPDATER_PUBKEY`: the public key (contents of `tergen.key.pub`).
-  The workflow writes it into `tauri.release.conf.json`; the placeholder in the
-  repo is never shipped.
-- Secrets `TAURI_SIGNING_PRIVATE_KEY` (contents of `tergen.key`) and
-  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- The public key (contents of `tergen.key.pub`) is committed as
+  `plugins.updater.pubkey` in `src-tauri/tauri.release.conf.json`.
+- Repository secret `TAURI_SIGNING_PRIVATE_KEY` (contents of `tergen.key`), and
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key has a password.
+- The release fails if only one of public key and private key is set. With both,
+  updater files and `latest.json` (the updater manifest) are produced.
 
 Keep the private key backed up. Losing it means existing installs can't
 verify future updates and users must reinstall by hand.
@@ -40,10 +45,12 @@ Needs an Apple Developer Program membership.
   (`base64 -i cert.p12 | pbcopy`), and `APPLE_CERTIFICATE_PASSWORD`.
 - `APPLE_SIGNING_IDENTITY`: e.g. `Developer ID Application: Your Name (TEAMID)`.
 - Notarization with an App Store Connect API key: `APPLE_API_ISSUER`,
-  `APPLE_API_KEY` (key id), and `APPLE_API_KEY_PATH`, or switch to
-  `APPLE_ID` / `APPLE_PASSWORD` (app-specific) / `APPLE_TEAM_ID`.
+  `APPLE_API_KEY` (key id), and `APPLE_API_KEY_P8` (the text of the downloaded
+  `.p8` file), or use `APPLE_ID` / `APPLE_PASSWORD` (app-specific) /
+  `APPLE_TEAM_ID`.
 
-Without these the macOS build is unsigned; Gatekeeper blocks it on other machines.
+Without a certificate the macOS build is ad-hoc signed; users must allow it
+under *Privacy & Security* on first launch.
 
 ### 3. Windows signing
 
@@ -57,15 +64,22 @@ Without it the installer is unsigned and SmartScreen warns.
 
 ### 4. Homebrew cask
 
-Create a tap repo `SaimumIslam/homebrew-tap`. After publishing a release:
+No setup: this repository is its own tap, with the cask in `Casks/tergen.rb`.
+Publishing a release runs `.github/workflows/homebrew.yml`, which fills the
+version and DMG checksums and commits the file to the default branch.
+Pre-releases are skipped. To redo a version, run the workflow by hand
+(*Actions → Homebrew*). If the default branch is protected, allow the workflow
+to push to it. Pull after a release so your branches get the commit.
+
+Users:
 
 ```sh
-scripts/update-cask.sh 1.0.0   # fills version + DMG checksums
-cp packaging/homebrew/tergen.rb ../homebrew-tap/Casks/tergen.rb   # commit + push there
+brew tap SaimumIslam/tergen https://github.com/SaimumIslam/tergen
+brew trust --cask saimumislam/tergen/tergen   # Homebrew versions that require it
+brew install --cask saimumislam/tergen/tergen
 ```
 
-Users: `brew install --cask SaimumIslam/tap/tergen`. The cask sets
-`auto_updates true`, so Homebrew leaves updating to the app.
+The cask sets `auto_updates true`, so Homebrew leaves updating to the app.
 
 ## Install script
 
@@ -92,4 +106,4 @@ is updated by reinstalling the newer package (apt has no feed yet).
 2. `pnpm check && cargo test --workspace`; CI green, including `perf` and `startup`.
 3. Tag and push: `git tag v1.0.0 && git push origin v1.0.0`.
 4. Install each artifact on a clean machine (signed? opens? updater from the previous version?).
-5. Publish the draft release; update the cask.
+5. Publish the draft release; check that the *Homebrew* workflow passed.

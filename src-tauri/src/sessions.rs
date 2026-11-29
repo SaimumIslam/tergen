@@ -5,6 +5,7 @@ use crate::agents::AgentSlot;
 use crate::error::{IpcError, IpcResult};
 use crate::state::AppState;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -46,11 +47,35 @@ struct ExitEvent {
     info: ExitInfo,
 }
 
+/// Variables an agent session sets for its own child processes. Tergen
+/// inherits them when it is launched from inside one (e.g. `pnpm tauri dev`
+/// run by Claude Code); passed on, a new `claude` in a Tergen terminal thinks
+/// it is a child session and stops writing its transcript, so usage and
+/// session tracking see nothing.
+fn is_inherited_agent_var(key: &str) -> bool {
+    matches!(
+        key,
+        "CLAUDECODE"
+            | "CLAUDE_PID"
+            | "CLAUDE_EFFORT"
+            | "CLAUDE_CODE_ENTRYPOINT"
+            | "CLAUDE_CODE_EXECPATH"
+            | "CLAUDE_CODE_SESSION_ID"
+            | "CLAUDE_CODE_SESSION_ATTENDED"
+            | "CLAUDE_CODE_CHILD_SESSION"
+            | "CLAUDE_CODE_CHILD_NOTES_DIR"
+            | "CLAUDE_CODE_MESSAGING_SOCKET"
+            | "CLAUDE_CODE_MESSAGING_TOKEN"
+            | "AI_AGENT"
+    )
+}
+
 fn session_env() -> Vec<(String, String)> {
     let mut env: Vec<(String, String)> = shell_env::login_env()
         .iter()
         .map(|(k, v)| (k.clone(), v.clone()))
         .filter(|(k, _)| !matches!(k.as_str(), "TERM_PROGRAM" | "TERM_PROGRAM_VERSION"))
+        .filter(|(k, _)| !is_inherited_agent_var(k))
         .collect();
     env.push(("TERM".into(), "xterm-256color".into()));
     env.push(("COLORTERM".into(), "truecolor".into()));
@@ -191,6 +216,51 @@ pub async fn session_busy(app: AppHandle, id: u32) -> Option<String> {
     tauri::async_runtime::spawn_blocking(move || session.foreground_program()).await.ok().flatten()
 }
 
+/// A session whose process tree listens on TCP ports (background servers).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionPorts {
+    id: u32,
+    ports: Vec<u16>,
+    /// Foreground program when it isn't the shell ("node"), for display.
+    program: Option<String>,
+    /// The foreground job is what listens (not one started with `&`).
+    foreground: bool,
+}
+
+/// Listening ports for each of `ids` that is still running. Polled by the
+/// status bar; reads `ps`/`lsof`, never terminal output.
+#[tauri::command]
+pub async fn session_ports(app: AppHandle, ids: Vec<u32>) -> Vec<SessionPorts> {
+    let state = app.state::<AppState>();
+    let live: Vec<(u32, Arc<PtySession>)> = {
+        let sessions = state.sessions.lock().unwrap();
+        ids.iter().filter_map(|id| sessions.get(id).map(|s| (*id, s.clone()))).collect()
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let front: HashMap<u32, u32> =
+            live.iter().filter_map(|(id, s)| Some((*id, s.foreground_pid()?))).collect();
+        let roots: Vec<u32> =
+            live.iter().filter_map(|(_, s)| s.pid()).chain(front.values().copied()).collect();
+        let ports = tergen_core::ports::listening_ports(&roots);
+        live.into_iter()
+            .filter_map(|(id, s)| {
+                let list = ports.get(&s.pid()?)?.clone();
+                (!list.is_empty()).then(|| SessionPorts {
+                    id,
+                    ports: list,
+                    program: s.foreground_program(),
+                    foreground: front
+                        .get(&id)
+                        .is_some_and(|p| ports.get(p).is_some_and(|l| !l.is_empty())),
+                })
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
 /// Hang up and stop the session's process tree (force-kill after a grace
 /// period). Returns once the processes are gone.
 #[tauri::command]
@@ -264,4 +334,40 @@ pub fn open_url(app: AppHandle, url: String) -> IpcResult<()> {
         return Err(IpcError::Invalid("Only web links can be opened.".into()));
     }
     app.opener().open_url(url, None::<&str>).map_err(|e| IpcError::Internal(e.to_string()))
+}
+
+/// What a terminal paste should do with the clipboard.
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ClipboardPaste {
+    /// Copied files (Finder/Explorer): insert their paths.
+    Files { paths: Vec<String> },
+    /// A bitmap and no text: hand the program an empty bracketed paste so an
+    /// agent reads the image from the clipboard itself (as in VS Code).
+    Image,
+    /// Paste the text as usual.
+    Text,
+}
+
+#[tauri::command]
+pub async fn clipboard_paste_kind() -> IpcResult<ClipboardPaste> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let Ok(mut cb) = arboard::Clipboard::new() else { return ClipboardPaste::Text };
+        if let Ok(files) = cb.get().file_list() {
+            if !files.is_empty() {
+                let paths = files.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+                return ClipboardPaste::Files { paths };
+            }
+        }
+        if cb.get_text().is_ok_and(|t| !t.is_empty()) {
+            return ClipboardPaste::Text;
+        }
+        if cb.get_image().is_ok() {
+            ClipboardPaste::Image
+        } else {
+            ClipboardPaste::Text
+        }
+    })
+    .await
+    .map_err(|e| IpcError::Internal(e.to_string()))
 }

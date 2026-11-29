@@ -11,11 +11,12 @@ import { profiles as profileList } from "../terminal/profiles";
 import { themeList } from "../theme/active";
 import { hideSettings, type SettingsSection, settingsScreen, showSettings } from "./screen";
 import { setSetting, settings, snapshot } from "./store";
-import type { Profile, Settings } from "./types";
+import { DEFAULT_SETTINGS, type Profile, type Settings } from "./types";
 
 type Key = keyof Settings;
 
 const SECTIONS: { id: SettingsSection; label: string }[] = [
+  { id: "common", label: "Commonly Used" },
   { id: "appearance", label: "Appearance" },
   { id: "editor", label: "Editor" },
   { id: "terminal", label: "Terminal" },
@@ -30,9 +31,9 @@ const SECTIONS: { id: SettingsSection; label: string }[] = [
 const [filter, setFilter] = createSignal("");
 const locked = () => !!snapshot().error;
 
-const save = <K extends Key>(key: K, value: Settings[K]) => {
-  if (JSON.stringify(settings()[key]) !== JSON.stringify(value)) void setSetting(key, value);
-};
+/** Write a changed value; resolves false if the backend rejected it. */
+const save = async <K extends Key>(key: K, value: Settings[K]): Promise<boolean> =>
+  JSON.stringify(settings()[key]) === JSON.stringify(value) || setSetting(key, value);
 
 // ---------- controls ----------
 
@@ -43,7 +44,12 @@ function Toggle(props: { k: Key }) {
       class="set-toggle"
       checked={settings()[props.k] as boolean}
       disabled={locked()}
-      onChange={(e) => save(props.k, e.currentTarget.checked as never)}
+      onChange={(e) => {
+        const el = e.currentTarget;
+        void save(props.k, el.checked as never).then((ok) => {
+          if (!ok) el.checked = settings()[props.k] as boolean;
+        });
+      }}
     />
   );
 }
@@ -59,8 +65,11 @@ function Select(props: { k: Key; options: { value: string | null; label: string 
       value={current()}
       disabled={locked()}
       onChange={(e) => {
-        const v = e.currentTarget.value;
-        save(props.k, (v === "\u0000" ? null : v) as never);
+        const el = e.currentTarget;
+        const v = el.value;
+        void save(props.k, (v === "\u0000" ? null : v) as never).then((ok) => {
+          if (!ok) el.value = current();
+        });
       }}
     >
       <For each={props.options}>
@@ -74,17 +83,20 @@ function Select(props: { k: Key; options: { value: string | null; label: string 
   );
 }
 
-/** Commit on Enter / blur; invalid input snaps back. */
-function NumberField(props: { k: Key; min: number; max: number; step?: number }) {
+/**
+ * Commit on Enter / blur; invalid input snaps back. `int` settings are
+ * whole numbers in settings.json (the backend rejects 2.5 for a tab size).
+ */
+function NumberField(props: { k: Key; min: number; max: number; step?: number; int?: boolean }) {
+  const reset = (el: HTMLInputElement) => {
+    el.value = String(settings()[props.k]);
+  };
   const commit = (el: HTMLInputElement) => {
     const n = Number(el.value);
-    if (el.value.trim() === "" || !Number.isFinite(n)) {
-      el.value = String(settings()[props.k]);
-      return;
-    }
-    const clamped = Math.min(props.max, Math.max(props.min, n));
+    if (el.value.trim() === "" || !Number.isFinite(n)) return reset(el);
+    const clamped = Math.min(props.max, Math.max(props.min, props.int ? Math.round(n) : n));
     el.value = String(clamped);
-    save(props.k, clamped as never);
+    void save(props.k, clamped as never).then((ok) => ok || reset(el));
   };
   return (
     <input
@@ -109,7 +121,9 @@ function TextField(props: { k: Key; placeholder?: string; nullable?: boolean }) 
       el.value = String(settings()[props.k] ?? "");
       return;
     }
-    save(props.k, (v || null) as never);
+    void save(props.k, (v || null) as never).then((ok) => {
+      if (!ok) el.value = String(settings()[props.k] ?? "");
+    });
   };
   return (
     <input
@@ -210,7 +224,7 @@ const ROWS: RowDef[] = [
     section: "editor",
     key: "editor.tabSize",
     label: "Tab size",
-    control: () => <NumberField k="editor.tabSize" min={1} max={16} />,
+    control: () => <NumberField k="editor.tabSize" min={1} max={16} int />,
   },
   {
     section: "editor",
@@ -229,7 +243,7 @@ const ROWS: RowDef[] = [
     key: "editor.tabLimit",
     label: "Open tab limit",
     hint: "The oldest tab without unsaved edits closes first; pinned tabs never close. 0 = no limit.",
-    control: () => <NumberField k="editor.tabLimit" min={0} max={100} />,
+    control: () => <NumberField k="editor.tabLimit" min={0} max={100} int />,
   },
   {
     section: "terminal",
@@ -260,7 +274,7 @@ const ROWS: RowDef[] = [
     section: "terminal",
     key: "terminal.scrollback",
     label: "Scrollback lines",
-    control: () => <NumberField k="terminal.scrollback" min={0} max={1_000_000} step={1000} />,
+    control: () => <NumberField k="terminal.scrollback" min={0} max={1_000_000} step={1000} int />,
   },
   {
     section: "terminal",
@@ -407,6 +421,92 @@ const ROWS: RowDef[] = [
     control: () => <Toggle k="update.check" />,
   },
 ];
+
+/** Shown again under "Commonly Used" (VS Code's first page). */
+const COMMON: Key[] = [
+  "theme",
+  "editor.fontSize",
+  "editor.tabSize",
+  "terminal.fontSize",
+  "agent.defaultProfile",
+  "layout.terminalPosition",
+  "sessions.restore",
+];
+
+const SMALL = new Set([
+  "a",
+  "an",
+  "and",
+  "as",
+  "at",
+  "by",
+  "for",
+  "in",
+  "of",
+  "on",
+  "or",
+  "the",
+  "to",
+]);
+/** "Follow the OS light/dark mode" → "Follow the OS Light/dark Mode" (VS Code title case). */
+export function titleCase(label: string): string {
+  return label
+    .split(" ")
+    .map((w, i) =>
+      i > 0 && SMALL.has(w.toLowerCase()) ? w : w.charAt(0).toUpperCase() + w.slice(1),
+    )
+    .join(" ");
+}
+
+const sectionLabel = (s: SettingsSection) => SECTIONS.find((x) => x.id === s)?.label ?? "";
+
+const isModified = (k: Key) =>
+  JSON.stringify(settings()[k]) !== JSON.stringify(DEFAULT_SETTINGS[k]);
+
+function SettingRow(props: { r: RowDef }) {
+  const r = () => props.r;
+  const toggle = () => typeof DEFAULT_SETTINGS[r().key] === "boolean";
+  return (
+    <div class="set-row" classList={{ modified: isModified(r().key) }} data-key={r().key}>
+      <div class="set-title">
+        <span class="set-cat">{sectionLabel(r().section)}: </span>
+        <strong>{titleCase(r().label)}</strong>
+        <Show when={isModified(r().key) && !locked()}>
+          <button
+            type="button"
+            class="set-reset"
+            title={`Reset to default (${JSON.stringify(DEFAULT_SETTINGS[r().key])})`}
+            onClick={() => save(r().key, DEFAULT_SETTINGS[r().key] as never)}
+          >
+            Reset
+          </button>
+        </Show>
+      </div>
+      <Show
+        when={toggle()}
+        fallback={
+          <>
+            <Show when={r().hint}>
+              <div class="set-desc">{r().hint}</div>
+            </Show>
+            <div class="set-control">{r().control()}</div>
+          </>
+        }
+      >
+        <label class="set-check">
+          <input
+            type="checkbox"
+            class="set-toggle"
+            checked={settings()[r().key] as boolean}
+            disabled={locked()}
+            onChange={(e) => save(r().key, e.currentTarget.checked as never)}
+          />
+          <span class="set-desc">{r().hint ?? `${titleCase(r().label)}.`}</span>
+        </label>
+      </Show>
+    </div>
+  );
+}
 
 // ---------- profiles ----------
 
@@ -619,7 +719,11 @@ export function SettingsScreen() {
   });
 
   const visible = (s: SettingsSection) =>
-    ROWS.filter((r) => r.section === s && matches(r, filter()));
+    s === "common"
+      ? filter()
+        ? []
+        : COMMON.map((k) => ROWS.find((r) => r.key === k)).filter((r): r is RowDef => !!r)
+      : ROWS.filter((r) => r.section === s && matches(r, filter()));
   const showProfiles = () =>
     matches(
       {
@@ -643,104 +747,115 @@ export function SettingsScreen() {
 
   const jsonKey = () => formatChord(keymap().chordFor("settings.open") ?? "", platform);
 
+  const openJson = () => {
+    hideSettings();
+    registry.execute("settings.open");
+  };
+
   return (
     <div
       class="overlay center settings-overlay"
       onPointerDown={(e) => e.target === e.currentTarget && hideSettings()}
     >
       <div class="settings" role="dialog" aria-label="Settings">
-        <nav class="settings-nav">
-          <div class="settings-title">Settings</div>
-          <For each={SECTIONS}>
-            {(s) => (
-              <button
-                type="button"
-                class="settings-nav-item"
-                classList={{ active: settingsScreen() === s.id, muted: !sectionShown(s.id) }}
-                onClick={() => {
-                  showSettings(s.id);
-                  scrollTo(s.id);
-                }}
-              >
-                {s.label}
-              </button>
-            )}
-          </For>
-          <div class="settings-nav-foot">
-            <button
-              type="button"
-              class="link"
-              onClick={() => {
-                hideSettings();
-                registry.execute("settings.open");
-              }}
-            >
-              Edit settings.json
-            </button>
-            <Show when={jsonKey()}>
-              <kbd>{jsonKey()}</kbd>
-            </Show>
-          </div>
-        </nav>
-        <div class="settings-main">
-          <div class="settings-head">
+        <header class="settings-titlebar">
+          <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7" />
+            <circle cx="10.5" cy="4.5" r="1.5" />
+            <circle cx="5.5" cy="11.5" r="1.5" />
+          </svg>
+          <span class="settings-title">Settings</span>
+          <span class="grow" />
+          <button
+            type="button"
+            class="mini-button"
+            title={`Open Settings (JSON)${jsonKey() ? ` (${jsonKey()})` : ""}`}
+            onClick={openJson}
+          >
+            <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M9.5 1.5h-6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-8zM9.5 1.5v4h4M6.5 8 5 9.5 6.5 11M9.5 8 11 9.5 9.5 11" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="mini-button"
+            title="Close (Esc)"
+            aria-label="Close settings"
+            onClick={hideSettings}
+          >
+            <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+            </svg>
+          </button>
+        </header>
+        <div class="settings-top">
+          <div class="settings-searchbox">
             <input
               ref={search}
-              class="set-input settings-search"
+              class="settings-search"
               placeholder="Search settings"
               value={filter()}
               onInput={(e) => setFilter(e.currentTarget.value)}
               spellcheck={false}
+              aria-label="Search settings"
             />
-            <button
-              type="button"
-              class="icon-button"
-              title="Close (Esc)"
-              aria-label="Close settings"
-              onClick={hideSettings}
-            >
-              ×
-            </button>
+            <Show when={filter()}>
+              <button
+                type="button"
+                class="mini-button"
+                title="Clear Settings Search Input"
+                onClick={() => {
+                  setFilter("");
+                  search.focus();
+                }}
+              >
+                <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M2 4h7M2 8h12M2 12h12M10.5 1.5l3 3M13.5 1.5l-3 3" />
+                </svg>
+              </button>
+            </Show>
           </div>
-          <Show when={snapshot().error}>
-            {(err) => (
-              <div class="settings-locked">
-                settings.json has an error on line {err().line}: {err().message}. Fix it to change
-                settings here.{" "}
+          <div class="settings-scope">
+            <span class="settings-scope-tab active">User</span>
+          </div>
+        </div>
+        <Show when={snapshot().error}>
+          {(err) => (
+            <div class="settings-locked">
+              settings.json has an error on line {err().line}: {err().message}. Fix it to change
+              settings here.{" "}
+              <button type="button" class="link" onClick={openJson}>
+                Open settings.json
+              </button>
+            </div>
+          )}
+        </Show>
+        <div class="settings-split">
+          <nav class="settings-nav">
+            <For each={SECTIONS}>
+              {(s) => (
                 <button
                   type="button"
-                  class="link"
+                  class="settings-nav-item"
+                  classList={{ active: settingsScreen() === s.id, muted: !sectionShown(s.id) }}
                   onClick={() => {
-                    hideSettings();
-                    registry.execute("settings.open");
+                    showSettings(s.id);
+                    scrollTo(s.id);
                   }}
                 >
-                  Open settings.json
+                  {s.label}
                 </button>
-              </div>
-            )}
-          </Show>
+              )}
+            </For>
+          </nav>
           <div class="settings-body" ref={body}>
             <For each={SECTIONS}>
               {(s) => (
                 <Show when={sectionShown(s.id)}>
                   <section class="settings-section" data-section={s.id}>
-                    <h3>{s.label}</h3>
+                    <h2>{s.label}</h2>
                     <Show when={s.id !== "profiles"} fallback={<ProfilesEditor />}>
-                      <For each={visible(s.id)}>
-                        {(r) => (
-                          <div class="set-row">
-                            <div class="set-label">
-                              <span>{r.label}</span>
-                              <Show when={r.hint}>
-                                <span class="set-hint">{r.hint}</span>
-                              </Show>
-                              <code class="set-key">{r.key}</code>
-                            </div>
-                            <div class="set-control">{r.control()}</div>
-                          </div>
-                        )}
-                      </For>
+                      <For each={visible(s.id)}>{(r) => <SettingRow r={r} />}</For>
                     </Show>
                   </section>
                 </Show>

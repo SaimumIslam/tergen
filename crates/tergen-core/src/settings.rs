@@ -26,8 +26,8 @@ pub enum IgnoredFiles {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum TerminalPosition {
-    #[default]
     Left,
+    #[default]
     Bottom,
     Right,
 }
@@ -149,7 +149,7 @@ impl Default for Settings {
             theme_dark: "minimal-dark".into(),
             theme_light: "light".into(),
             editor_font_family: "Geist Mono".into(),
-            editor_font_size: 13.0,
+            editor_font_size: 12.0,
             editor_line_height: 1.6,
             editor_tab_size: 2,
             editor_insert_spaces: true,
@@ -158,14 +158,14 @@ impl Default for Settings {
             explorer_ignored_files: IgnoredFiles::Dim,
             sessions_restore: SessionsRestore::Ask,
             terminal_font_family: "Geist Mono".into(),
-            terminal_font_size: 13.0,
+            terminal_font_size: 12.0,
             terminal_line_height: 1.35,
             terminal_scrollback: 10_000,
             terminal_shell: None,
             layout_sidebar: true,
             layout_status_bar: true,
             layout_terminal_ratio: 0.5,
-            layout_terminal_position: TerminalPosition::Left,
+            layout_terminal_position: TerminalPosition::Bottom,
             agent_default_profile: "shell".into(),
             agent_send_selection_as: SendSelectionAs::Reference,
             agent_notifications: true,
@@ -204,7 +204,7 @@ pub const DEFAULT_SETTINGS_FILE: &str = r#"// tergen settings. Changes apply as 
   "theme.light": "light",
 
   "editor.fontFamily": "Geist Mono",
-  "editor.fontSize": 13,
+  "editor.fontSize": 12,
   "editor.lineHeight": 1.6,
   "editor.tabSize": 2,
   "editor.insertSpaces": true,
@@ -221,7 +221,7 @@ pub const DEFAULT_SETTINGS_FILE: &str = r#"// tergen settings. Changes apply as 
   "sessions.restore": "ask",
 
   "terminal.fontFamily": "Geist Mono",
-  "terminal.fontSize": 13,
+  "terminal.fontSize": 12,
   "terminal.lineHeight": 1.35,
   "terminal.scrollback": 10000,
   // Shell for plain sessions. null = your login shell.
@@ -232,7 +232,7 @@ pub const DEFAULT_SETTINGS_FILE: &str = r#"// tergen settings. Changes apply as 
   // Share of the main area used by the terminal, 0.15 to 0.85.
   "layout.terminalRatio": 0.5,
   // Where the terminal sits next to the editor: "left", "bottom" or "right".
-  "layout.terminalPosition": "left",
+  "layout.terminalPosition": "bottom",
 
   // Profile opened when a project starts: "shell", "claude", "codex", ...
   "agent.defaultProfile": "shell",

@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tergen: desktop workspace for Claude Code, Codex and terminal agents</title>
+<meta name="description" content="tergen is an open-source desktop workspace for terminal coding agents. Run Claude Code, Codex and your dev server in tabs, then review changes hunk by hunk.">
+<meta name="theme-color" content="#0b0c0e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="tergen — run coding agents side by side">
+<meta property="og:description" content="Run coding agents in real terminals. Review every line they touch.">
+<meta property="og:url" content="https://saimumislam.github.io/tergen/">
+<meta property="og:image" content="https://saimumislam.github.io/tergen/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="tergen: review every line your coding agent touches">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://saimumislam.github.io/tergen/">
+<link rel="alternate" type="text/markdown" href="llms.txt" title="Plain-text summary">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebPage",
+   "@id": "https://saimumislam.github.io/tergen/",
+   "url": "https://saimumislam.github.io/tergen/",
+   "name": "tergen",
+   "dateModified": "2026-11-29",
+   "inLanguage": "en",
+   "about": {
+    "@id": "https://saimumislam.github.io/tergen/#app"
+   }
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://saimumislam.github.io/tergen/#app",
+   "name": "tergen",
+   "description": "tergen is an open-source desktop workspace for terminal coding agents. It runs agents such as Claude Code and Codex in real terminals next to your dev server, shows what they change as live diffs, and lets you stage or discard those changes one hunk at a time. It ships no model.",
+   "applicationCategory": "DeveloperApplication",
+   "operatingSystem": "macOS 13+, Linux, Windows",
+   "softwareVersion": "0.1.0",
+   "isAccessibleForFree": true,
+   "license": "https://opensource.org/license/mit",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "image": "https://saimumislam.github.io/tergen/assets/og.png",
+   "sameAs": "https://github.com/SaimumIslam/tergen",
+   "author": {
+    "@type": "Person",
+    "name": "SaimumIslam",
+    "url": "https://github.com/SaimumIslam"
+   }
+  },
+  {
+   "@type": "FAQPage",
+   "@id": "https://saimumislam.github.io/tergen/#faq",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "What is tergen?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "tergen is an open-source desktop workspace for terminal coding agents. It runs agents such as Claude Code and Codex in real terminals next to your dev server, shows what they change as live diffs, and lets you stage or discard those changes one hunk at a time. It ships no model."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How do I review changes made by Claude Code or Codex?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Start the agent in a tergen tab. tergen snapshots the working tree when the session starts, so the Changes panel can show only what happened since then. In the diff, move between hunks with j and k, press s to stage, x to discard, u to undo, or a to send a hunk to the agent."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which coding agents work with tergen?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Any command-line agent runs in a tergen terminal. Claude Code, Codex, Gemini CLI and OpenCode are detected automatically when installed, and other commands can be added as custom profiles. Context use, cost, plan cards and prompt history are available for Claude Code and Codex."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I run several coding agents at the same time?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Each agent gets its own session tab, and up to four terminals can sit side by side. To stop agents from editing the same files, start each one in its own git worktree on its own branch, then bring its work back as unstaged changes and review it."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is tergen an IDE?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. tergen is built for running agents and reviewing their work, with an editor for inspection and quick fixes. It leaves out language servers, autocomplete, diagnostics, a debugger and built-in AI chat. Keep your IDE for heavy development by hand."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does tergen send my code anywhere?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "tergen has no accounts or cloud service, collects no telemetry by default and calls no model APIs. The agents you run inside it send data to their own providers under their own terms. Release builds check for updates, and you can turn that check off in settings."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is tergen free, and can I download it?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "tergen is free and open source under the MIT license, for macOS, Linux and Windows. It is an early version. Installers are listed in the download section once a release is published on GitHub, and you can also build it from source. Your agent subscription or API usage is billed separately."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+<link rel="icon" href="assets/AppIcon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/AppIcon-32.png" sizes="32x32" type="image/png">
+<link rel="stylesheet" href="styles.css">
+<script src="main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="#top"><img src="assets/AppIcon.svg" alt="" width="28" height="28"><span>tergen</span></a>
+    <nav aria-label="Sections">
+      <a href="#review">Review</a>
+      <a href="#features">Features</a>
+      <a href="#download">Download</a>
+      <a href="#shortcuts">Shortcuts</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn btn-ghost" href="https://github.com/SaimumIslam/tergen">GitHub</a>
+  </div>
+</header>
+
+<main id="main">
+
+  <section id="top" class="wrap hero">
+    <p class="status-pill"><span class="dot dot-amber"></span><span id="status-version">v0.1.0 · pre-release</span> · MIT · macOS, Linux, Windows</p>
+    <h1>Run coding agents side by side. <em>Review every line they touch.</em></h1>
+    <p class="lede">tergen is an open-source desktop workspace for terminal coding agents. Claude Code, Codex and your dev server run in tabs. Their changes land in a diff you can stage or discard one hunk at a time.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="#download" data-dl-cta>Download</a>
+      <a class="btn btn-ghost" href="#review">Try the review keys</a>
+    </div>
+  </section>
+
+  <section id="review" class="wrap wrap-wide demo-section" aria-labelledby="demo-title">
+    <div class="demo-bar">
+      <div>
+        <h2 id="demo-title" class="demo-title">Try it: review an agent's edit</h2>
+        <p class="demo-hint">Click inside the window, then <kbd>j</kbd> <kbd>k</kbd> move · <kbd>s</kbd> stage · <kbd>x</kbd> discard · <kbd>u</kbd> undo · <kbd>a</kbd> send to agent</p>
+      </div>
+      <label class="theme-pick">Theme
+        <select id="theme"></select>
+      </label>
+    </div>
+
+    <div class="app" id="demo" tabindex="0" role="group" aria-label="Interactive illustration of the tergen workspace">
+      <div class="app-title">
+        <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="app-project">acme-api</span>
+        <span class="app-search" aria-hidden="true">Search files and commands <kbd>⌘P</kbd></span>
+        <span class="app-attn"><span class="dot dot-amber pulse"></span>Codex needs input</span>
+      </div>
+      <div class="app-body">
+        <aside class="app-side">
+          <div class="side-tabs" aria-hidden="true"><span>Files</span><span class="on">Changes</span><span>History</span></div>
+          <p class="side-scope">Since Claude – Backend started</p>
+          <p class="side-group">Unstaged <b id="n-unstaged">3</b></p>
+          <ul id="list-unstaged"></ul>
+          <p class="side-group">Staged <b id="n-staged">0</b></p>
+          <ul id="list-staged"></ul>
+          <p class="side-foot">Discards are reversible</p>
+        </aside>
+
+        <div class="app-term">
+          <div class="tabs" aria-hidden="true">
+            <span class="tab on"><span class="dot dot-green"></span>Claude – Backend</span>
+            <span class="tab"><span class="dot dot-green"></span>Dev Server</span>
+            <span class="tab tab-attn"><span class="dot dot-amber"></span>Codex</span>
+          </div>
+          <div class="term">
+            <p><span class="t-dim">~/code/acme-api $</span> claude</p>
+            <p class="t-prompt"><span class="t-amber">›</span> Return 400 on bad ids in GET /users/:id and validate PATCH bodies.</p>
+            <p><span class="t-dim">read </span> <span class="t-link">src/routes/user.ts</span></p>
+            <p><span class="t-green">edit </span> <span class="t-link">src/routes/user.ts:20</span> <span class="t-dim">+7 −3</span></p>
+            <p><span class="t-green">edit </span> <span class="t-link">src/routes/user.ts:31</span> <span class="t-dim">+5 −2</span></p>
+            <p><span class="t-dim">run  </span> npm test -- users</p>
+            <p class="t-green">      ✓ 14 passed · 1.21s</p>
+            <p class="t-gap">Done. Ids are parsed as integers and errors are structured JSON.</p>
+            <p class="t-input"><span class="t-amber">›</span> <span id="term-input"></span><span class="caret" aria-hidden="true"></span></p>
+          </div>
+          <div class="term-foot"><span><span class="dot dot-green"></span>claude · since 14:02</span><span class="meter" aria-label="Context used 62%"><i></i></span><span>62% · $2.14 · 1h 48m</span></div>
+        </div>
+
+        <div class="app-diff">
+          <div class="diff-head"><span><span class="t-dim">src/routes/</span>user.ts</span><span class="diff-count" id="hunk-pos">Hunk 1 of 3</span></div>
+          <div class="hunks" id="hunks"><noscript><p class="noscript">Enable JavaScript to try the interactive diff.</p></noscript></div>
+        </div>
+      </div>
+      <p class="toast" id="toast" role="status" aria-live="polite"></p>
+    </div>
+    <p class="demo-note">Illustration with sample data. It runs in your browser and is not the app itself.</p>
+  </section>
+
+  <section class="wrap section" aria-labelledby="loop-title">
+    <h2 id="loop-title">The agent writes. You decide what stays.</h2>
+    <ol class="loop">
+      <li><span class="step">1</span><h3>Run</h3><p>Agents and commands in real terminals, with your own shell. Full-screen TUIs work.</p></li>
+      <li><span class="step">2</span><h3>Watch</h3><p>Open files reload as the agent writes. Unsaved edits raise a conflict bar and are never overwritten silently.</p></li>
+      <li><span class="step">3</span><h3>Review</h3><p>Unified or side-by-side diffs with word-level highlights, hunk to hunk across files.</p></li>
+      <li><span class="step">4</span><h3>Accept or reject</h3><p>Stage or discard by hunk. Every discard goes on an undo stack that survives restarts.</p></li>
+    </ol>
+  </section>
+
+  <section id="features" class="wrap section" aria-labelledby="features-title">
+    <h2 id="features-title">Built around the terminal, not around an IDE.</h2>
+
+    <div class="bento">
+      <article class="card card-wide">
+        <h3>See only what this session changed</h3>
+        <p>When a session starts, tergen snapshots the working tree. Filter changes to what happened since then, even if you already had uncommitted work. Your index, stash and branches stay untouched.</p>
+        <div class="timeline" aria-label="Your earlier edits come before the baseline; the agent's edits come after it and are what you review">
+          <div class="tl-before"><span>your earlier edits</span></div>
+          <div class="tl-mark"><span>session starts · baseline</span></div>
+          <div class="tl-after"><span>agent edits → review these</span></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <h3>A worktree per agent</h3>
+        <p>Start an agent on its own branch in its own checkout. Bring its work back as unstaged changes and review it like any other.</p>
+        <pre><span class="t-dim">branch  </span>tergen/redis
+<span class="t-dim">folder  </span>acme-api.worktrees/redis</pre>
+      </article>
+
+      <article class="card">
+        <h3>Know when you're needed</h3>
+        <p>A terminal bell or OSC 9 / 777 notification badges the tab, and notifies your OS if the window is unfocused. No output scraping.</p>
+        <p class="chip chip-amber"><span class="dot dot-amber"></span>Codex needs input</p>
+      </article>
+
+      <article class="card card-wide">
+        <h3>Read the plan before it runs</h3>
+        <p>For Claude Code and Codex, a pending plan shows as a checklist with risky steps flagged. You answer in the terminal; tergen never types for you.</p>
+        <ul class="plan">
+          <li><span class="ring"></span>Add ioredis to server dependencies<b>installs packages</b></li>
+          <li><span class="ring"></span>Add REDIS_URL to .env<b>touches secrets</b></li>
+          <li><span class="ring"></span>Run the test suite against a local Redis</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3>Point the agent at code</h3>
+        <p>Send a selection, file path or hunk to the last focused session. Text is inserted, never submitted.</p>
+        <pre>src/api/user.ts:42-58</pre>
+      </article>
+
+      <article class="card">
+        <h3>Context and cost in view</h3>
+        <p>Context use, reported or estimated cost, session time and prompt history, read from the files Claude Code and Codex already write. Read-only.</p>
+        <p class="chip"><span class="meter"><i></i></span>62% · $2.14</p>
+      </article>
+
+      <article class="card">
+        <h3>Commit without leaving</h3>
+        <p>Commit staged changes with your git config and hooks. Ask your agent CLI to draft the message, then edit it.</p>
+        <pre>✦ Draft   <span class="t-dim">⌘↵ commit</span></pre>
+      </article>
+
+      <article class="card card-full">
+        <h3>Files that read better than raw text</h3>
+        <p>One key switches between the view and the source. Both update live as the agent writes.</p>
+        <ul class="viewers">
+          <li><b>Markdown</b>preview or split</li>
+          <li><b>JSON</b>collapsible tree</li>
+          <li><b>CI workflows</b>job pipeline</li>
+          <li><b>Dockerfile</b>stages and layers</li>
+          <li><b>.env</b>masked secrets</li>
+          <li><b>CSV / TSV</b>sortable table</li>
+          <li><b>HTML</b>sandboxed preview</li>
+          <li><b>Images, SVG</b>zoom and inspect</li>
+        </ul>
+      </article>
+    </div>
+
+    <p class="also">Also included: fuzzy Quick Open, project-wide search, up to four split terminals, session restore, remappable keys, and seven themes.</p>
+  </section>
+
+  <section class="wrap section split" aria-labelledby="local-title">
+    <div>
+      <h2 id="local-title">Your agents, your keys, your machine.</h2>
+      <p class="muted">tergen ships no model. It runs the agent CLIs you already have installed and logged in. It detects Claude Code, Codex, Gemini CLI and OpenCode on your PATH, and any other command can be a custom profile.</p>
+      <ul class="facts">
+        <li><b>No accounts, no cloud.</b> No telemetry by default.</li>
+        <li><b>No API keys to hand over.</b> Billing stays between you and your agent's provider.</li>
+        <li><b>Nothing written into your project</b> to remember tabs or layout.</li>
+        <li><b>Terminal keys stay yours.</b> Plain Ctrl shortcuts always reach the running program.</li>
+      </ul>
+    </div>
+    <div>
+      <table class="gates">
+        <caption>Performance budgets checked in CI</caption>
+        <thead><tr><th scope="col">Measure</th><th scope="col">Budget</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Cold start, median of 5<small>macOS and Linux; informational on Windows</small></th><td>&lt; 500 ms</td></tr>
+          <tr><th scope="row">Quick Open keystroke, 50,000 files<small>95th percentile</small></th><td>&lt; 50 ms</td></tr>
+          <tr><th scope="row">Opening a 2 MB file</th><td>&lt; 100 ms</td></tr>
+          <tr><th scope="row">100 MB of terminal output<small>input typed mid-flood arrives intact</small></th><td>no loss</td></tr>
+        </tbody>
+      </table>
+      <p class="muted small">Built with Tauri and Rust, so there is no bundled browser engine.</p>
+    </div>
+  </section>
+
+  <section id="download" class="wrap section" aria-labelledby="download-title">
+    <div class="dl-head">
+      <h2 id="download-title">Download tergen.</h2>
+      <p class="muted" id="dl-status" role="status">Installers are published on GitHub Releases.</p>
+      <a class="btn btn-primary" id="dl-primary" href="https://github.com/SaimumIslam/tergen/releases">See GitHub releases</a>
+    </div>
+    <div class="downloads">
+      <article data-os-card="mac">
+        <h3>macOS</h3>
+        <p>Version 13 or later</p>
+        <ul>
+          <li><a href="https://github.com/SaimumIslam/tergen/releases" data-asset="mac-arm"><span>Apple Silicon</span><small>.dmg</small></a></li>
+          <li><a href="https://github.com/SaimumIslam/tergen/releases" data-asset="mac-intel"><span>Intel</span><small>.dmg</small></a></li>
+        </ul>
+      </article>
+      <article data-os-card="windows">
+        <h3>Windows</h3>
+        <p>64-bit</p>
+        <ul>
+          <li><a href="https://github.com/SaimumIslam/tergen/releases" data-asset="win-exe"><span>Installer</span><small>.exe</small></a></li>
+          <li><a href="https://github.com/SaimumIslam/tergen/releases" data-asset="win-msi"><span>MSI package</span><small>.msi</small></a></li>
+        </ul>
+      </article>
+      <article data-os-card="linux">
+        <h3>Linux</h3>
+        <p>64-bit x86</p>
+        <ul>
+          <li><a href="https://github.com/SaimumIslam/tergen/releases" data-asset="linux-appimage"><span>Any distribution</span><small>.AppImage</small></a></li>
+          <li><a href="https://github.com/SaimumIslam/tergen/releases" data-asset="linux-deb"><span>Debian and Ubuntu</span><small>.deb</small></a></li>
+        </ul>
+      </article>
+    </div>
+    <p class="muted small">Early builds may be unsigned. macOS then blocks the first launch until you allow it under <em>System Settings → Privacy &amp; Security</em>, and Windows SmartScreen asks you to choose <em>More info → Run anyway</em>. <a href="https://github.com/SaimumIslam/tergen/releases">All releases</a></p>
+  </section>
+
+  <section id="install" class="wrap section split" aria-labelledby="install-title">
+    <div>
+      <h2 id="install-title">Other ways to install.</h2>
+      <p class="muted">Build from source, or use a package command. Homebrew and the script need a published release.</p>
+    </div>
+    <div class="install" data-tabs>
+      <div class="install-tabs" role="tablist" aria-label="Install method">
+        <button role="tab" id="tab-src" aria-controls="p-src" aria-selected="true">From source</button>
+        <button role="tab" id="tab-brew" aria-controls="p-brew" aria-selected="false">Homebrew <small data-prerelease>soon</small></button>
+        <button role="tab" id="tab-script" aria-controls="p-script" aria-selected="false">Script <small data-prerelease>soon</small></button>
+      </div>
+      <div class="panel" role="tabpanel" id="p-src" aria-labelledby="tab-src">
+<pre><code>git clone https://github.com/SaimumIslam/tergen
+cd tergen
+pnpm install
+pnpm dev</code></pre>
+        <div class="panel-foot"><span>Needs git, Node 20+, pnpm, Rust 1.90+ and the <a href="https://tauri.app/start/prerequisites/">Tauri prerequisites</a></span><button class="copy">Copy</button></div>
+      </div>
+      <div class="panel" role="tabpanel" id="p-brew" aria-labelledby="tab-brew">
+<pre><code>brew tap SaimumIslam/tergen https://github.com/SaimumIslam/tergen
+brew trust --cask saimumislam/tergen/tergen
+brew install --cask saimumislam/tergen/tergen</code></pre>
+        <div class="panel-foot"><span>macOS 13+ · needs a published release</span><button class="copy">Copy</button></div>
+      </div>
+      <div class="panel" role="tabpanel" id="p-script" aria-labelledby="tab-script">
+<pre><code>curl -fsSL https://raw.githubusercontent.com/SaimumIslam/tergen/main/scripts/install.sh | sh</code></pre>
+        <div class="panel-foot"><span>macOS and Linux · needs a published release</span><button class="copy">Copy</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="shortcuts" class="wrap section" aria-labelledby="keys-title">
+    <div class="section-head">
+      <h2 id="keys-title">Review at the speed you read.</h2>
+      <div class="seg" role="group" aria-label="Platform">
+        <button data-os="mac" aria-pressed="true">macOS</button>
+        <button data-os="other" aria-pressed="false">Linux / Windows</button>
+      </div>
+    </div>
+    <div class="keys" id="keys" data-os="mac">
+      <div>
+        <h3>Workspace</h3>
+        <dl>
+          <div><dt>Quick Open and commands</dt><dd><kbd class="m">⌘P</kbd><kbd class="o">Ctrl Shift P</kbd></dd></div>
+          <div><dt>Find in files</dt><dd><kbd class="m">⌘⇧F</kbd><kbd class="o">Ctrl Shift F</kbd></dd></div>
+          <div><dt>Toggle explorer</dt><dd><kbd class="m">⌘B</kbd><kbd class="o">Ctrl Shift B</kbd></dd></div>
+          <div><dt>Toggle terminal panel</dt><dd><kbd class="m">⌘J</kbd><kbd class="o">Ctrl Shift J</kbd></dd></div>
+        </dl>
+      </div>
+      <div>
+        <h3>Sessions</h3>
+        <dl>
+          <div><dt>New session</dt><dd><kbd class="m">⌘T</kbd><kbd class="o">Ctrl Shift T</kbd></dd></div>
+          <div><dt>Split terminal</dt><dd><kbd class="m">⌘\</kbd><kbd class="o">Ctrl Shift \</kbd></dd></div>
+          <div><dt>Send selection to agent</dt><dd><kbd class="m">⌘↵</kbd><kbd class="o">Ctrl ↵</kbd></dd></div>
+          <div><dt>Send file path to agent</dt><dd><kbd class="m">⌘⇧↵</kbd><kbd class="o">Ctrl Shift ↵</kbd></dd></div>
+        </dl>
+      </div>
+      <div>
+        <h3>Review</h3>
+        <dl>
+          <div><dt>Open Git changes</dt><dd><kbd class="m">⌘⇧G</kbd><kbd class="o">Ctrl Shift G</kbd></dd></div>
+          <div><dt>Next / previous hunk</dt><dd><kbd>j</kbd><kbd>k</kbd></dd></div>
+          <div><dt>Stage / discard hunk</dt><dd><kbd>s</kbd><kbd>x</kbd></dd></div>
+          <div><dt>Undo discard / ask agent</dt><dd><kbd>u</kbd><kbd>a</kbd></dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="roadmap" class="wrap section" aria-labelledby="road-title">
+    <h2 id="road-title">Where it stands.</h2>
+    <p class="muted">Planned in the open. Propose or discuss features in <a href="https://github.com/SaimumIslam/tergen/issues">GitHub issues</a>.</p>
+    <div class="road">
+      <article>
+        <h3><span class="dot dot-green"></span>In the code</h3>
+        <ul>
+          <li>Multiple terminal sessions and splits</li>
+          <li>Hunk staging, discard and undo</li>
+          <li>Session changes and plan cards</li>
+          <li>Worktree sessions and file viewers</li>
+        </ul>
+      </article>
+      <article>
+        <h3><span class="dot dot-amber"></span>Next</h3>
+        <ul>
+          <li>Hands-on testing on all three systems</li>
+          <li>First packaged release</li>
+          <li>Signed and notarized installers</li>
+          <li>Homebrew install and auto-update</li>
+        </ul>
+      </article>
+      <article>
+        <h3><span class="dot dot-grey"></span>Later</h3>
+        <ul>
+          <li>Custom theme files</li>
+          <li>More agent adapters</li>
+          <li>Optional language intelligence, opt-in</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section id="scope" class="wrap section" aria-labelledby="scope-title">
+    <h2 id="scope-title">What tergen includes and leaves out.</h2>
+    <div class="table-scroll">
+      <table class="scope">
+        <thead><tr><th scope="col">Area</th><th scope="col">Included</th><th scope="col">Left out</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Terminals</th><td>Real terminals, tabs, up to four splits</td><td>Remote or SSH workspaces</td></tr>
+          <tr><th scope="row">Review</th><td>Diffs, hunk staging, discard with undo, commit</td><td>Merge conflict resolution, pull requests</td></tr>
+          <tr><th scope="row">Editing</th><td>Highlighting, multi-cursor, find, quick fixes</td><td>Language servers, autocomplete, diagnostics, debugger</td></tr>
+          <tr><th scope="row">AI</th><td>Runs the agent CLIs you already have</td><td>Built-in chat, model APIs, API key management</td></tr>
+          <tr><th scope="row">Extending</th><td>Custom profiles, key remapping, themes</td><td>Plugin marketplace</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="faq" class="wrap section" aria-labelledby="faq-title">
+    <h2 id="faq-title">Questions about tergen.</h2>
+    <div class="faq">
+      <article>
+        <h3>What is tergen?</h3>
+        <p>tergen is an open-source desktop workspace for terminal coding agents. It runs agents such as Claude Code and Codex in real terminals next to your dev server, shows what they change as live diffs, and lets you stage or discard those changes one hunk at a time. It ships no model.</p>
+      </article>
+      <article>
+        <h3>How do I review changes made by Claude Code or Codex?</h3>
+        <p>Start the agent in a tergen tab. tergen snapshots the working tree when the session starts, so the Changes panel can show only what happened since then. In the diff, move between hunks with j and k, press s to stage, x to discard, u to undo, or a to send a hunk to the agent.</p>
+      </article>
+      <article>
+        <h3>Which coding agents work with tergen?</h3>
+        <p>Any command-line agent runs in a tergen terminal. Claude Code, Codex, Gemini CLI and OpenCode are detected automatically when installed, and other commands can be added as custom profiles. Context use, cost, plan cards and prompt history are available for Claude Code and Codex.</p>
+      </article>
+      <article>
+        <h3>Can I run several coding agents at the same time?</h3>
+        <p>Yes. Each agent gets its own session tab, and up to four terminals can sit side by side. To stop agents from editing the same files, start each one in its own git worktree on its own branch, then bring its work back as unstaged changes and review it.</p>
+      </article>
+      <article>
+        <h3>Is tergen an IDE?</h3>
+        <p>No. tergen is built for running agents and reviewing their work, with an editor for inspection and quick fixes. It leaves out language servers, autocomplete, diagnostics, a debugger and built-in AI chat. Keep your IDE for heavy development by hand.</p>
+      </article>
+      <article>
+        <h3>Does tergen send my code anywhere?</h3>
+        <p>tergen has no accounts or cloud service, collects no telemetry by default and calls no model APIs. The agents you run inside it send data to their own providers under their own terms. Release builds check for updates, and you can turn that check off in settings.</p>
+      </article>
+      <article>
+        <h3>Is tergen free, and can I download it?</h3>
+        <p>tergen is free and open source under the MIT license, for macOS, Linux and Windows. It is an early version. Installers are listed in the download section once a release is published on GitHub, and you can also build it from source. Your agent subscription or API usage is billed separately.</p>
+      </article>
+    </div>
+    <p class="muted small">Last updated <time datetime="2026-11-29">November 29, 2026</time>. Maintained by <a href="https://github.com/SaimumIslam">SaimumIslam</a> on GitHub.</p>
+  </section>
+
+  <section class="wrap section closing" aria-labelledby="close-title">
+    <img src="assets/AppIcon-256.png" alt="" width="88" height="88">
+    <h2 id="close-title">Try it on your next agent session.</h2>
+    <p class="muted">Open source. Bug reports from real projects help the most right now.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="#download" data-dl-cta>Download</a>
+      <a class="btn btn-ghost" href="https://github.com/SaimumIslam/tergen/issues">Report an issue</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-row">
+    <img src="assets/AppIcon.svg" alt="" width="20" height="20">
+    <span>tergen · MIT license</span>
+    <span class="grow"></span>
+    <a href="https://github.com/SaimumIslam/tergen">Source</a>
+    <a href="https://github.com/SaimumIslam/tergen/releases">Releases</a>
+    <a href="https://github.com/SaimumIslam/tergen/issues">Issues</a>
+  </div>
+  <p class="wrap legal">Claude Code, Codex, Gemini CLI and OpenCode are products of their respective owners. tergen is not affiliated with them.</p>
+</footer>
+</body>
+</html>

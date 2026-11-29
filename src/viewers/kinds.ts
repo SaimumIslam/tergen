@@ -4,7 +4,15 @@
  * read the editor's live document; images replace the editor.
  */
 
-export type ViewerKind = "markdown" | "json" | "workflow" | "dockerfile" | "env" | "svg";
+export type ViewerKind =
+  | "markdown"
+  | "json"
+  | "workflow"
+  | "dockerfile"
+  | "env"
+  | "svg"
+  | "csv"
+  | "html";
 
 export interface ViewMode {
   id: string;
@@ -66,6 +74,12 @@ export function viewerFor(path: string): ViewerKind | null {
       return "json";
     case "svg":
       return "svg";
+    case "csv":
+    case "tsv":
+      return "csv";
+    case "html":
+    case "htm":
+      return "html";
     default:
       return null;
   }
@@ -95,6 +109,15 @@ const MODES: Record<ViewerKind, ViewMode[]> = {
   ],
   svg: [
     { id: "preview", label: "Preview" },
+    { id: "source", label: "Source" },
+  ],
+  csv: [
+    { id: "visual", label: "Table" },
+    { id: "source", label: "Source" },
+  ],
+  html: [
+    { id: "preview", label: "Preview" },
+    { id: "split", label: "Split" },
     { id: "source", label: "Source" },
   ],
 };

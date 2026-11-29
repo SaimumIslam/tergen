@@ -133,7 +133,43 @@ pub fn project_launch_path() -> Option<String> {
 #[tauri::command]
 pub async fn recent_list(state: State<'_, AppState>) -> IpcResult<Vec<RecentProject>> {
     let recent = state.recent.clone();
-    blocking(move || Ok(recent.list())).await
+    let saved = state.project_state.clone();
+    blocking(move || {
+        let mut list = recent.list();
+        for p in list.iter_mut().filter(|p| p.exists) {
+            p.sessions = saved.get(Path::new(&p.path)).map_or(0, |v| agent_sessions(&v));
+        }
+        Ok(list)
+    })
+    .await
+}
+
+/// Agent sessions (anything but a plain shell) in a project's saved state.
+fn agent_sessions(state: &serde_json::Value) -> u32 {
+    state["sessions"]["list"].as_array().map_or(0, |l| {
+        l.iter().filter(|s| s["profile"].as_str().is_some_and(|p| p != "shell")).count()
+    }) as u32
+}
+
+/// New empty project: create the folder (it must not exist yet, or be empty).
+#[tauri::command]
+pub async fn project_create(path: String) -> IpcResult<()> {
+    blocking(move || {
+        let dir = PathBuf::from(&path);
+        if !dir.is_absolute() {
+            return Err(IpcError::Invalid("Choose a full path for the new project.".into()));
+        }
+        if dir.exists() {
+            let empty = dir.is_dir() && std::fs::read_dir(&dir)?.next().is_none();
+            if !empty {
+                return Err(IpcError::Exists(format!("{path} already exists.")));
+            }
+            return Ok(());
+        }
+        std::fs::create_dir_all(&dir)?;
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -219,6 +255,28 @@ pub async fn fs_trash(path: String, state: State<'_, AppState>) -> IpcResult<()>
         workspace::trash(&root, &path)?;
         with_index(&index, |i| i.remove(&path));
         Ok(())
+    })
+    .await
+}
+
+/// Copy a file or folder inside the project (Duplicate, Copy + Paste).
+/// With `auto_name`, a taken target becomes "… copy". Returns the new path.
+#[tauri::command]
+pub async fn fs_copy(
+    from: String,
+    to: String,
+    auto_name: bool,
+    state: State<'_, AppState>,
+) -> IpcResult<String> {
+    let (root, index) = current(&state)?;
+    blocking(move || {
+        let made = workspace::copy(&root, &from, &to, auto_name)?;
+        if workspace::resolve(&root, &made)?.is_dir() {
+            *index.lock().unwrap() = None;
+        } else {
+            with_index(&index, |i| i.insert(&made));
+        }
+        Ok(made)
     })
     .await
 }
@@ -392,6 +450,17 @@ pub async fn search_text(
         Ok(r)
     })
     .await
+}
+
+/// Replace matches in files from the search panel. Open tabs reload through the
+/// file watcher like any other external edit.
+#[tauri::command]
+pub async fn search_replace(
+    request: tergen_core::search::Replace,
+    state: State<'_, AppState>,
+) -> IpcResult<tergen_core::search::ReplaceResult> {
+    let root = root(&state)?;
+    blocking(move || tergen_core::search::replace(&root, &request).map_err(IpcError::Invalid)).await
 }
 
 #[tauri::command]

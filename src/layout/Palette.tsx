@@ -4,7 +4,17 @@ import { fuzzyScore } from "../app/fuzzy";
 import { paletteMode, paletteQuery, platform, setPaletteMode, setPaletteOpen } from "../app/state";
 import { formatChord } from "../commands/keys";
 import { type Command, label } from "../commands/registry";
-import { activeTab, goToLine, lineCount, openFile, tabs } from "../editor/tabs";
+import { allLanguages, type LanguageInfo, languageIconFile } from "../editor/languages";
+import {
+  activeTab,
+  cursorInfo,
+  goToLine,
+  lineCount,
+  openFile,
+  setTabLanguage,
+  tabs,
+} from "../editor/tabs";
+import { FileIcon } from "../explorer/icons";
 import { errorMessage, type FileMatch, ipc } from "../ipc";
 import { project } from "../project/store";
 import { openSearch, setQuery as setSearchQuery } from "../search/store";
@@ -17,7 +27,8 @@ const MAX_FILES = 60;
 type Item =
   | { type: "command"; command: Command }
   | { type: "theme"; theme: Theme; current: boolean }
-  | { type: "file"; match: FileMatch; recent: boolean };
+  | { type: "file"; match: FileMatch; recent: boolean }
+  | { type: "language"; lang: LanguageInfo | null; current: boolean };
 
 /** Path split into name + folder, with matched characters marked. */
 function Highlighted(props: { path: string; indices: number[] }) {
@@ -70,6 +81,7 @@ export function Palette() {
 
   const mode = () => {
     if (paletteMode() === "theme") return "theme" as const;
+    if (paletteMode() === "language") return "language" as const;
     const q = query();
     if (q.startsWith(">")) return "commands" as const;
     if (q.startsWith(":")) return "line" as const;
@@ -96,7 +108,21 @@ export function Palette() {
 
   // Theme picker: the theme in effect when it opened, and live preview.
   const startTheme = activeThemeId();
+  const startLang = activeTab()?.language ?? null;
   const items = createMemo<Item[]>(() => {
+    if (mode() === "language") {
+      const q = query().trim();
+      const all: (LanguageInfo | null)[] = [null, ...allLanguages()];
+      return all
+        .map((l) => ({ l, score: fuzzyScore(q, l?.name ?? "Plain Text") }))
+        .filter((r) => r.score !== null)
+        .sort((a, b) => (q ? (b.score ?? 0) - (a.score ?? 0) : 0))
+        .map((r) => ({
+          type: "language",
+          lang: r.l,
+          current: (r.l?.name ?? null) === startLang,
+        }));
+    }
     if (mode() === "theme") {
       const q = query().trim();
       return themeList()
@@ -142,6 +168,13 @@ export function Palette() {
     const i = themeList().findIndex((t) => t.id === startTheme);
     setSelected(Math.max(0, i));
   }
+  if (mode() === "language") {
+    const i = items().findIndex((it) => it.type === "language" && it.current);
+    setSelected(Math.max(0, i));
+    queueMicrotask(() =>
+      list?.querySelector(`#palette-opt-${selected()}`)?.scrollIntoView({ block: "center" }),
+    );
+  }
   createEffect(() => {
     if (mode() !== "theme") return;
     const item = items()[selected()];
@@ -164,6 +197,14 @@ export function Palette() {
       return;
     }
     if (!item) return;
+    if (item.type === "language") {
+      const t = activeTab();
+      setPaletteMode("default");
+      setPaletteOpen(false);
+      previous?.focus?.();
+      if (t) setTabLanguage(t.id, item.lang);
+      return;
+    }
     if (item.type === "theme") {
       setPaletteMode("default");
       setPaletteOpen(false);
@@ -205,7 +246,12 @@ export function Palette() {
     const lines = lineCount();
     if (activeTab()?.kind !== "text" || !lines) return "Open a file to go to a line.";
     const target = parseLineQuery(query());
-    if (!target) return `Type a line number between 1 and ${lines}. Use line:column for a column.`;
+    if (!target) {
+      const c = cursorInfo();
+      return c
+        ? `Current Line: ${c.line} of ${lines} (column ${c.col}). Type a line number, or line:column.`
+        : `Type a line number between 1 and ${lines}. Use line:column for a column.`;
+    }
     const col = target.col ? `, column ${target.col}` : "";
     return `Go to line ${Math.min(target.line, lines)}${col}. Press Enter.`;
   };
@@ -213,15 +259,18 @@ export function Palette() {
   const placeholder = () =>
     mode() === "theme"
       ? "Select a color theme (↑↓ to preview)"
-      : project()
-        ? "Search files · > commands · : go to line"
-        : "Type a command · open a folder to search files";
+      : mode() === "language"
+        ? "Select a language…"
+        : project()
+          ? "Search files · > commands · : go to line"
+          : "Type a command · open a folder to search files";
 
   // No-match state (design 6c): say what was searched and what to try next.
   const emptyText = () => {
     const q = query().replace(/^>/, "").trim();
     if (mode() === "commands") return `No commands match “${q}”`;
     if (mode() === "theme") return `No themes match “${q}”`;
+    if (mode() === "language") return `No languages match “${q}”`;
     return fileInfo() ? `No files match “${q}”` : "Listing files…";
   };
   const emptyHint = () => {
@@ -268,6 +317,7 @@ export function Palette() {
           when={
             mode() === "commands" ||
             mode() === "theme" ||
+            mode() === "language" ||
             (mode() === "files" && project() && !error())
           }
         >
@@ -312,6 +362,14 @@ export function Palette() {
                 >
                   {item.type === "command" ? (
                     <CommandRow command={item.command} />
+                  ) : item.type === "language" ? (
+                    <span class="palette-lang">
+                      <FileIcon name={languageIconFile(item.lang?.id ?? null)} />
+                      {item.lang?.name ?? "Plain Text"}
+                      <Show when={item.current}>
+                        <span class="muted"> (current)</span>
+                      </Show>
+                    </span>
                   ) : item.type === "theme" ? (
                     <>
                       <span>

@@ -39,8 +39,8 @@ export function PlanCard(props: { session: Session }) {
                 <ol class="plan-steps">
                   <For each={parsed().steps}>
                     {(s, i) => (
-                      <li class="plan-step" style={{ "padding-left": `${s.depth * 18}px` }}>
-                        <span class="plan-step-no">{i() + 1}</span>
+                      <li class="plan-step" style={{ "padding-left": `${8 + s.depth * 18}px` }}>
+                        <span class="plan-step-mark" aria-hidden="true" />
                         <div class="plan-step-main">
                           <span class="plan-step-text">{s.text}</span>
                           <Show when={s.files.length > 0 || s.risks.length > 0}>
@@ -52,6 +52,7 @@ export function PlanCard(props: { session: Session }) {
                             </div>
                           </Show>
                         </div>
+                        <span class="plan-step-no">{i() + 1}</span>
                       </li>
                     )}
                   </For>
@@ -65,18 +66,34 @@ export function PlanCard(props: { session: Session }) {
                   {" "}
                   · <span class="plan-risk-count">{risky()} flagged</span>
                 </Show>{" "}
-                · approve or reject in the terminal
+                · answer in the terminal
               </span>
-              <button type="button" class="btn" onClick={() => dismissPlan(p.id)}>
+              <button type="button" class="plan-btn ghost" onClick={() => dismissPlan(p.id)}>
                 Hide
               </button>
               <button
                 type="button"
-                class="btn primary"
+                class="plan-btn reject"
+                title="Reject in the agent's prompt"
                 onClick={() => activate(props.session.id)}
-                title="Focus the session to answer the agent's prompt"
               >
-                Go to terminal
+                Reject
+              </button>
+              <button
+                type="button"
+                class="plan-btn soft"
+                title="Ask the agent to revise in its prompt"
+                onClick={() => activate(props.session.id)}
+              >
+                Ask to revise
+              </button>
+              <button
+                type="button"
+                class="plan-btn primary"
+                title="Approve in the agent's prompt (focuses the session)"
+                onClick={() => activate(props.session.id)}
+              >
+                Approve
               </button>
             </footer>
           </section>

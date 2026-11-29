@@ -1,16 +1,27 @@
-import { For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
+import { createSignal, For, type JSX, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { keymap, registry } from "../app/commands";
 import { platform, setSidebarTab, setTerminalVisible, showToast } from "../app/state";
 import { revealLabel } from "../editor/format";
 import { activeTab, openFile, syncAllTabs } from "../editor/tabs";
+import { openFileHistory } from "../git/FileHistory";
 import { openItem } from "../git/review";
 import { decorations, findItem, gitState } from "../git/store";
 import { type DirEntry, errorMessage, ipc } from "../ipc";
 import { type MenuItem, showMenu } from "../layout/Menu";
 import { project } from "../project/store";
-import { SearchBox, SearchResults } from "../search/SearchPanel";
-import { openSearch, searching } from "../search/store";
+import { openSearch } from "../search/store";
 import { startPathDrag } from "../terminal/drop";
+import {
+  addToIgnore,
+  clipboard,
+  copyEntry,
+  cutEntry,
+  duplicate,
+  openInDefaultApp,
+  openInTerminal,
+  pasteInto,
+} from "./fileOps";
+import { FileIcon } from "./icons";
 import {
   collapse,
   collapseAll,
@@ -19,6 +30,7 @@ import {
   editing,
   entryAt,
   expand,
+  expandAll,
   isExpanded,
   parentOf,
   type Row,
@@ -41,42 +53,104 @@ async function copy(text: Promise<string> | string) {
   }
 }
 
+async function expandAllFrom(from: string) {
+  const r = await expandAll(from);
+  if (r.truncated)
+    showToast(`Expanded the first ${r.opened} folders; ignored folders stay closed.`);
+}
+
+/** Right-click menu (Zed / VS Code layout), limited to what tergen can do. */
 function entryMenu(entry: DirEntry | null): MenuItem[] {
-  const chord = (id: string) => keymap().chordFor(id);
+  const chord = (id: string) => keymap().chordFor(id, "explorer");
+  const path = entry?.path ?? "";
+  const isDir = !entry || entry.kind === "dir";
+  const repo = gitState()?.state === "repo";
+  const change = entry?.kind === "file" ? findItem(entry.path) : undefined;
+  const clip = clipboard();
+  const sep: MenuItem = { separator: true };
+
   const items: MenuItem[] = [
     { label: "New File…", run: () => void startCreate("newFile", dirFor(entry)) },
     { label: "New Folder…", run: () => void startCreate("newDir", dirFor(entry)) },
+    sep,
+    {
+      label: revealLabel(platform),
+      chord: entry ? chord("explorer.reveal") : undefined,
+      run: () => ipc.reveal(path).catch((e) => showToast(errorMessage(e), "error")),
+    },
   ];
-  const change = entry?.kind === "file" ? findItem(entry.path) : undefined;
-  if (change)
-    items.push({ separator: true }, { label: "Open Changes", run: () => openItem(change) });
-  if (entry) {
+  if (entry?.kind === "file")
+    items.push({ label: "Open in Default App", run: () => void openInDefaultApp(path) });
+  items.push(
+    { label: "Open in Terminal", run: () => void openInTerminal(path) },
+    sep,
+    {
+      label: entry && isDir ? "Find in Folder…" : "Find in Project…",
+      chord: entry && isDir ? undefined : keymap().chordFor("search.findInFiles"),
+      run: () => openSearch(entry && isDir ? path : null),
+    },
+    sep,
+  );
+  if (entry)
     items.push(
-      { separator: true },
-      { label: "Rename…", run: () => startRename(entry.path), chord: chord("explorer.rename") },
+      { label: "Cut", chord: chord("explorer.cut"), run: () => cutEntry(path) },
+      { label: "Copy", chord: chord("explorer.copy"), run: () => copyEntry(path) },
+      { label: "Duplicate", chord: chord("explorer.duplicate"), run: () => void duplicate(path) },
+    );
+  items.push(
+    {
+      label: clip ? `Paste${clip.cut ? " (Move)" : ""}` : "Paste",
+      hint: clip ? clip.path.split("/").pop() : undefined,
+      chord: chord("explorer.paste"),
+      disabled: !clip,
+      run: () => void pasteInto(entry ? dirFor(entry) : ""),
+    },
+    sep,
+    {
+      label: "Copy Path",
+      chord: entry ? chord("explorer.copyPath") : undefined,
+      run: () => void copy(ipc.absolutePath(path)),
+    },
+    {
+      label: "Copy Relative Path",
+      chord: chord("explorer.copyRelativePath"),
+      disabled: !entry,
+      run: () => void copy(path),
+    },
+  );
+  if (entry && (repo || change)) {
+    items.push(sep);
+    if (change) items.push({ label: "Open Changes", run: () => openItem(change) });
+    if (repo)
+      items.push(
+        { label: "Add to .gitignore", run: () => void addToIgnore(path, ".gitignore") },
+        {
+          label: "Add to .git/info/exclude",
+          hint: "only here",
+          run: () => void addToIgnore(path, ".git/info/exclude"),
+        },
+      );
+    if (repo && entry.kind === "file")
+      items.push({ label: "View History", run: () => openFileHistory(path) });
+  }
+  if (entry)
+    items.push(
+      sep,
+      { label: "Rename…", run: () => startRename(path), chord: chord("explorer.rename") },
       {
         label: `Move to ${platform === "windows" ? "Recycle Bin" : "Trash"}`,
-        run: () => void trashPath(entry.path),
+        run: () => void trashPath(path),
         chord: chord("explorer.delete"),
         danger: true,
       },
     );
-  }
-  const path = entry?.path ?? "";
   items.push(
-    { separator: true },
+    sep,
     {
-      label: entry && entry.kind === "dir" ? "Find in Folder…" : "Find in Project…",
-      run: () => openSearch(entry?.kind === "dir" ? entry.path : null),
-      chord: entry?.kind === "dir" ? undefined : chord("search.findInFiles"),
+      label: entry && isDir ? "Expand All Below" : "Expand All",
+      run: () => void expandAllFrom(entry && isDir ? path : ""),
     },
-    { separator: true },
-    { label: "Copy Path", run: () => void copy(ipc.absolutePath(path)) },
-    { label: "Copy Relative Path", disabled: !entry, run: () => void copy(path) },
-    {
-      label: revealLabel(platform),
-      run: () => ipc.reveal(path).catch((e) => showToast(errorMessage(e), "error")),
-    },
+    { label: "Collapse All", run: () => collapseAll() },
   );
   return items;
 }
@@ -132,6 +206,38 @@ function NameInput(props: { initial: string; selectStem: boolean }) {
 let treeEl: HTMLElement | undefined;
 const focusTree = () => treeEl?.focus();
 
+/** Header action icons (VS Code style: outline, 16px, 1px stroke). */
+const icon = (d: string, extra?: () => JSX.Element) => () => (
+  <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true">
+    <path d={d} />
+    {extra?.()}
+  </svg>
+);
+const plusBadge = () => (
+  <>
+    <circle cx="11.5" cy="11.5" r="3.5" class="fill" />
+    <path d="M11.5 9.6v3.8M9.6 11.5h3.8" class="on-fill" />
+  </>
+);
+const ACTION_ICONS = {
+  newFile: icon(
+    "M8.5 14.5H3.5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1h5l3.5 3.5v2.5M8.5 1.5v3.5H12",
+    plusBadge,
+  ),
+  newFolder: icon(
+    "M7.5 13.5h-5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3.6l1.5 1.5h5.4a1 1 0 0 1 1 1v2.5",
+    plusBadge,
+  ),
+  refresh: icon("M13.5 8a5.5 5.5 0 1 1-1.6-3.9M12.5 1.5v3h-3"),
+  collapse: icon(
+    "M4.5 2.5h8a1 1 0 0 1 1 1v8M2.5 4.5h8a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1M4.5 9h5",
+  ),
+};
+
+/** Tree indentation: left padding, then per nesting level. */
+const INDENT_BASE = 8;
+const INDENT = 12;
+
 function EntryRow(props: { entry: DirEntry; depth: number }) {
   const e = () => props.entry;
   const isDir = () => e().kind === "dir";
@@ -165,7 +271,7 @@ function EntryRow(props: { entry: DirEntry; depth: number }) {
         open: activeTab()?.source === "project" && activeTab()?.path === e().path,
       }}
       data-git={gitMark()}
-      style={{ "padding-left": `${10 + props.depth * 12}px` }}
+      style={{ "padding-left": `${INDENT_BASE + props.depth * INDENT}px` }}
       title={e().path}
       onClick={() => {
         setSelected(e().path);
@@ -181,10 +287,14 @@ function EntryRow(props: { entry: DirEntry; depth: number }) {
         showMenu(ev.clientX, ev.clientY, entryMenu(e()));
       }}
     >
+      <For each={Array.from({ length: props.depth }, (_, i) => i)}>
+        {(i) => <span class="tree-guide" style={{ left: `${INDENT_BASE + i * INDENT + 8}px` }} />}
+      </For>
       <span
         class="tree-chevron"
         classList={{ dir: isDir(), expanded: isDir() && isExpanded(e().path) }}
       />
+      <FileIcon name={e().name} dir={isDir()} open={isDir() && isExpanded(e().path)} />
       <Show when={renaming()} fallback={<span class="tree-name">{e().name}</span>}>
         <NameInput initial={e().name} selectStem={!isDir()} />
       </Show>
@@ -247,6 +357,9 @@ function onTreeKey(e: KeyboardEvent) {
   e.preventDefault();
 }
 
+/** The project-root section is open (VS Code: collapsible folder header). */
+const [rootOpen, setRootOpen] = createSignal(true);
+
 export function Explorer() {
   onMount(() => {
     // Without a file watcher (it failed to start), catch up on window focus.
@@ -263,10 +376,18 @@ export function Explorer() {
 
   return (
     <section class="explorer">
+      <div class="view-title">EXPLORER</div>
       <div class="explorer-header">
-        <span class="explorer-title" title={project()?.root}>
-          {project()?.name}
-        </span>
+        <button
+          type="button"
+          class="explorer-root"
+          title={project()?.root}
+          aria-expanded={rootOpen()}
+          onClick={() => setRootOpen(!rootOpen())}
+        >
+          <span class="tree-chevron dir" classList={{ expanded: rootOpen() }} />
+          <span class="explorer-title">{project()?.name}</span>
+        </button>
         <div class="explorer-actions">
           <button
             type="button"
@@ -274,7 +395,7 @@ export function Explorer() {
             title="New File"
             onClick={() => void startCreate("newFile")}
           >
-            <span class="glyph-new-file" />
+            {ACTION_ICONS.newFile()}
           </button>
           <button
             type="button"
@@ -282,25 +403,21 @@ export function Explorer() {
             title="New Folder"
             onClick={() => void startCreate("newDir")}
           >
-            <span class="glyph-new-folder" />
+            {ACTION_ICONS.newFolder()}
           </button>
           <button type="button" class="mini-button" title="Refresh" onClick={() => void refresh()}>
-            ↻
+            {ACTION_ICONS.refresh()}
           </button>
           <button type="button" class="mini-button" title="Collapse Folders" onClick={collapseAll}>
-            <span class="glyph-collapse" />
+            {ACTION_ICONS.collapse()}
           </button>
         </div>
       </div>
-      <SearchBox />
-      <Show when={searching()}>
-        <SearchResults />
-      </Show>
       <div
         ref={(el) => {
           treeEl = el;
         }}
-        style={{ display: searching() ? "none" : undefined }}
+        style={{ display: rootOpen() ? undefined : "none" }}
         class="sidebar-body tree"
         role="tree"
         aria-label="Files"
@@ -359,7 +476,7 @@ export function Explorer() {
                   {(r) => (
                     <div
                       class="tree-row editing"
-                      style={{ "padding-left": `${10 + r().depth * 12}px` }}
+                      style={{ "padding-left": `${INDENT_BASE + r().depth * INDENT}px` }}
                     >
                       <span class="tree-chevron" classList={{ dir: r().mode === "newDir" }} />
                       <NameInput initial="" selectStem={false} />

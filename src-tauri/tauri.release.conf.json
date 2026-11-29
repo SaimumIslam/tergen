@@ -11,7 +11,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "REPLACE_WITH_TAURI_UPDATER_PUBLIC_KEY",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDMwQkU5RTIzMkYxNjI2QzQKUldURUpoWXZJNTYrTUhuSzRVV0xqK1ZJMHlTYU9Wc3Q3Y1pOQ01mOGd2dDRCNUI0dkdQM0IzN1kK",
       "endpoints": ["https://github.com/SaimumIslam/tergen/releases/latest/download/latest.json"]
     }
   }

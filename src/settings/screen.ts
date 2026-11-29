@@ -2,6 +2,7 @@
 import { createSignal } from "solid-js";
 
 export type SettingsSection =
+  | "common"
   | "appearance"
   | "editor"
   | "terminal"
@@ -16,7 +17,7 @@ const [open, setOpen] = createSignal<SettingsSection | null>(null);
 
 export const settingsScreen = open;
 
-export function showSettings(section: SettingsSection = "appearance"): void {
+export function showSettings(section: SettingsSection = "common"): void {
   setOpen(section);
 }
 

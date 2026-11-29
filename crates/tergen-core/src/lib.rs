@@ -4,10 +4,12 @@
 pub mod agents;
 pub mod commit;
 pub mod discards;
+pub mod docker;
 pub mod file_index;
 pub mod git;
 pub mod jsonc;
 pub mod keybindings;
+pub mod ports;
 pub mod process;
 pub mod profiles;
 pub mod project_state;

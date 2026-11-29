@@ -112,6 +112,18 @@ pub struct PendingPlan {
     pub markdown: String,
 }
 
+/// The account's usage limit, when the agent logs it (Codex `rate_limits`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RateLimit {
+    /// Plan as the agent names it ("free", "plus", "pro").
+    pub plan: Option<String>,
+    pub used_percent: f64,
+    pub window_minutes: Option<u64>,
+    /// Unix seconds.
+    pub resets_at: Option<u64>,
+}
+
 /// What one transcript has said so far.
 #[derive(Debug, Default)]
 pub struct Transcript {
@@ -127,6 +139,7 @@ pub struct Transcript {
     pub reported_cost: Option<f64>,
     pub plan: Option<PendingPlan>,
     pub prompts: Vec<Prompt>,
+    pub limit: Option<RateLimit>,
 }
 
 /// How a line was received by a parser.
@@ -163,6 +176,7 @@ pub struct AgentStatus {
     pub prompt_count: usize,
     /// Bumped whenever prompts or their files change.
     pub prompts_version: u64,
+    pub limit: Option<RateLimit>,
 }
 
 /// Where agents keep their files. Resolved from the login environment.
@@ -412,6 +426,7 @@ impl Tracker {
             plan: self.t.plan.clone(),
             prompt_count: self.prompt_total(),
             prompts_version: self.prompts_version,
+            limit: self.t.limit.clone(),
         }
     }
 }

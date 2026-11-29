@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::State;
 use tergen_core::discards::{new_id, Discard, DiscardKind, DiscardStore};
+use tergen_core::git::remote::{BranchEntry, CommitEntry};
 use tergen_core::git::{self, Discarded, FileDiff, Git, GitError, Repo, Status};
 use tergen_core::workspace;
 use tergen_core::worktree;
@@ -98,6 +99,112 @@ pub async fn git_diff(
 ) -> IpcResult<FileDiff> {
     let c = ctx(&state)?;
     blocking(move || Ok(c.repo()?.diff(&path, staged)?)).await
+}
+
+// ---------- branches, sync, stash, log (status-bar git popover) ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitRemoteInfo {
+    outgoing: Vec<CommitEntry>,
+    /// Unix seconds; None if never fetched.
+    last_fetch: Option<u64>,
+}
+
+#[tauri::command]
+pub async fn git_remote_info(state: State<'_, AppState>) -> IpcResult<GitRemoteInfo> {
+    let c = ctx(&state)?;
+    blocking(move || {
+        let repo = c.repo()?;
+        Ok(GitRemoteInfo { outgoing: repo.outgoing(3)?, last_fetch: repo.last_fetch() })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn git_branches(state: State<'_, AppState>) -> IpcResult<Vec<BranchEntry>> {
+    let c = ctx(&state)?;
+    blocking(move || Ok(c.repo()?.branches()?)).await
+}
+
+#[tauri::command]
+pub async fn git_checkout(name: String, state: State<'_, AppState>) -> IpcResult<()> {
+    let c = ctx(&state)?;
+    blocking(move || Ok(c.repo()?.checkout(&name)?)).await
+}
+
+#[tauri::command]
+pub async fn git_create_branch(name: String, state: State<'_, AppState>) -> IpcResult<()> {
+    let c = ctx(&state)?;
+    blocking(move || Ok(c.repo()?.create_branch(&name)?)).await
+}
+
+#[tauri::command]
+pub async fn git_fetch(state: State<'_, AppState>) -> IpcResult<()> {
+    let c = ctx(&state)?;
+    blocking(move || Ok(c.repo()?.fetch()?)).await
+}
+
+#[tauri::command]
+pub async fn git_sync(
+    ahead: bool,
+    behind: bool,
+    upstream: bool,
+    state: State<'_, AppState>,
+) -> IpcResult<()> {
+    let c = ctx(&state)?;
+    blocking(move || Ok(c.repo()?.sync(ahead, behind, upstream)?)).await
+}
+
+#[tauri::command]
+pub async fn git_stash(state: State<'_, AppState>) -> IpcResult<()> {
+    let c = ctx(&state)?;
+    blocking(move || Ok(c.repo()?.stash()?)).await
+}
+
+#[tauri::command]
+pub async fn git_log(
+    limit: Option<usize>,
+    state: State<'_, AppState>,
+) -> IpcResult<Vec<CommitEntry>> {
+    let c = ctx(&state)?;
+    let limit = limit.unwrap_or(30).clamp(1, 500);
+    blocking(move || Ok(c.repo()?.log(limit)?)).await
+}
+
+/// Commits that touched one file (explorer: View History).
+#[tauri::command]
+pub async fn git_file_log(
+    path: String,
+    limit: Option<usize>,
+    state: State<'_, AppState>,
+) -> IpcResult<Vec<tergen_core::git::remote::FileCommit>> {
+    let c = ctx(&state)?;
+    let limit = limit.unwrap_or(200).clamp(1, 1000);
+    blocking(move || Ok(c.repo()?.file_log(&path, limit)?)).await
+}
+
+/// Web link to lines of a file at HEAD (None without a usable remote).
+#[tauri::command]
+pub async fn git_permalink(
+    path: String,
+    start: u32,
+    end: u32,
+    state: State<'_, AppState>,
+) -> IpcResult<Option<String>> {
+    let c = ctx(&state)?;
+    blocking(move || Ok(c.repo()?.permalink(&path, start, end)?)).await
+}
+
+/// What one commit changed in one file.
+#[tauri::command]
+pub async fn git_commit_file_diff(
+    hash: String,
+    path: String,
+    state: State<'_, AppState>,
+) -> IpcResult<FileDiff> {
+    let c = ctx(&state)?;
+    blocking(move || Ok(c.repo()?.commit_file_diff(&hash, &path)?)).await
 }
 
 // ---------- stage / unstage ----------

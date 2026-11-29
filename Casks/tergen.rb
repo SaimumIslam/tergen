@@ -1,6 +1,7 @@
-# Homebrew cask for tergen. Lives in a tap (e.g. SaimumIslam/homebrew-tap,
-# Casks/tergen.rb); `scripts/update-cask.sh <version>` fills in version and
-# checksums from a published release.
+# Homebrew cask for tergen. This repository doubles as its own tap:
+#   brew tap SaimumIslam/tergen https://github.com/SaimumIslam/tergen
+# `.github/workflows/homebrew.yml` fills in version and checksums when a
+# release is published.
 cask "tergen" do
   arch arm: "aarch64", intel: "x64"
 

@@ -9,23 +9,38 @@ import { platform, showToast } from "../app/state";
 import { formatChord } from "../commands/keys";
 import { formatBytes, revealLabel } from "../editor/format";
 import { openFile } from "../editor/tabs";
-import { errorMessage, type GitChange, ipc } from "../ipc";
+import { FileIcon } from "../explorer/icons";
+import { errorMessage, ipc } from "../ipc";
 import { type MenuItem, showMenu, showMenuAt } from "../layout/Menu";
 import { settings } from "../settings/store";
 import { formatClock } from "../terminal/format";
 import { sessionName } from "../terminal/sessions";
+import {
+  ahead,
+  behind,
+  commit,
+  fetchRemote,
+  pull,
+  push,
+  running,
+  stash,
+  sync,
+  upstream,
+} from "./actions";
 import { baselineInfo, baselineSessions, filterLabel, HEAD_KEY, resetBaseline } from "./baselines";
-import { CommitBox } from "./CommitBox";
+import { CommitBox, SPARKLE } from "./CommitBox";
+import { agents, drafting, draftMessage } from "./commit";
 import { baselineKey, changesFilter, setChangesFilter, sinceChanges } from "./filter";
+import { GraphSection } from "./Graph";
 import { openItem } from "./review";
 import {
   busy,
-  changedFileCount,
   copyDiscardPatch,
   discardFile,
   dropDiscard,
   type Group,
   gitState,
+  gitStatus,
   type Item,
   initRepo,
   items,
@@ -36,7 +51,6 @@ import {
   setSelectedItem,
   stageAll,
   stageFile,
-  totals,
   undoDiscard,
   undoFailure,
 } from "./store";
@@ -44,9 +58,9 @@ import {
 const key = (command: string) => formatChord(keymap().chordFor(command, "changes") ?? "", platform);
 
 const GROUPS: { id: Group; label: string; all: string }[] = [
-  { id: "staged", label: "Staged", all: "Unstage all" },
-  { id: "unstaged", label: "Unstaged", all: "Stage all" },
-  { id: "untracked", label: "Untracked", all: "Stage all" },
+  { id: "staged", label: "Staged Changes", all: "Unstage All Changes" },
+  { id: "unstaged", label: "Changes", all: "Stage All Changes" },
+  { id: "untracked", label: "Untracked Changes", all: "Stage All Changes" },
   { id: "session", label: "", all: "" },
 ];
 
@@ -63,32 +77,17 @@ const STATUS_TITLE: Record<string, string> = {
 
 const rowId = (it: { group: Group; path: string }) => `change-${it.group}-${it.path}`;
 
-/** Five squares split between added (green) and removed (red), like the design. */
-function Bars(props: { change: GitChange }) {
-  /** How many of the five squares are green; null = no line counts. */
-  const green = () => {
-    const a = props.change.added ?? 0;
-    const r = props.change.removed ?? 0;
-    if (props.change.binary || a + r === 0) return null;
-    let g = Math.round((a / (a + r)) * 5);
-    if (a > 0) g = Math.max(1, g);
-    if (r > 0) g = Math.min(4, g);
-    return g;
-  };
-  return (
-    <span class="change-bars" aria-hidden="true">
-      <For each={[0, 1, 2, 3, 4]}>
-        {(i) => {
-          const cls = () => {
-            const g = green();
-            return g === null ? "" : i < g ? "add" : "del";
-          };
-          return <span class={cls()} />;
-        }}
-      </For>
-    </span>
-  );
-}
+const icon16 = (d: string) => () => (
+  <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+const ROW_ICONS = {
+  open: icon16("M9.5 1.5h-6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-8zM9.5 1.5v4h4"),
+  discard: icon16("M3 6.5h7a3.5 3.5 0 0 1 0 7H7M5.5 3.5 2.5 6.5l3 3"),
+  plus: icon16("M8 2.5v11M2.5 8h11"),
+  minus: icon16("M2.5 8h11"),
+};
 
 function ChangeRow(props: { item: Item; focusList: () => void }) {
   const c = () => props.item.change;
@@ -176,28 +175,70 @@ function ChangeRow(props: { item: Item; focusList: () => void }) {
       }}
       onContextMenu={menu}
     >
-      <Show when={!session()} fallback={<span class="change-check-space" />}>
-        <button
-          type="button"
-          class="change-check"
-          classList={{ on: staged() }}
-          disabled={busy()}
-          aria-label={staged() ? `Unstage ${parts().name}` : `Stage ${parts().name}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            void stageFile(c().path, staged());
-          }}
-        />
-      </Show>
+      <FileIcon name={parts().name} />
       <span class="change-name" classList={{ deleted: c().status === "D" }}>
         {parts().name}
       </span>
       <span class="change-dir">{parts().dir}</span>
-      <span class="change-status" data-status={c().status} title={STATUS_TITLE[c().status]}>
-        {c().status === "?" ? "U" : c().status === "U" ? "!" : c().status}
+      <span class="change-row-actions">
+        <Show when={c().status !== "D"}>
+          <button
+            type="button"
+            class="mini-button"
+            title="Open File"
+            onClick={(e) => {
+              e.stopPropagation();
+              void openFile(c().path);
+            }}
+          >
+            {ROW_ICONS.open()}
+          </button>
+        </Show>
+        <Show when={!session() || gitSession()}>
+          <button
+            type="button"
+            class="mini-button"
+            disabled={busy()}
+            title={
+              session()
+                ? "Revert to Session Start"
+                : props.item.group === "untracked"
+                  ? "Move to Trash"
+                  : "Discard Changes"
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              if (session()) {
+                const k = baselineKey();
+                if (k) void revertFile(k, c().path);
+              } else void discardFile(c().path, staged());
+            }}
+          >
+            {ROW_ICONS.discard()}
+          </button>
+        </Show>
+        <Show when={!session()}>
+          <button
+            type="button"
+            class="mini-button"
+            disabled={busy()}
+            title={staged() ? "Unstage Changes" : "Stage Changes"}
+            aria-label={staged() ? `Unstage ${parts().name}` : `Stage ${parts().name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              void stageFile(c().path, staged());
+            }}
+          >
+            {staged() ? ROW_ICONS.minus() : ROW_ICONS.plus()}
+          </button>
+        </Show>
       </span>
-      <span class="change-stats" title={stats()}>
-        <Bars change={c()} />
+      <span
+        class="change-status"
+        data-status={c().status}
+        title={`${STATUS_TITLE[c().status] ?? ""}${stats() ? ` · ${stats()}` : ""}`}
+      >
+        {c().status === "?" ? "U" : c().status === "U" ? "!" : c().status}
       </span>
     </div>
   );
@@ -250,57 +291,59 @@ function List() {
         e.preventDefault();
       }}
     >
-      <div class="changes-summary">
-        <span>
-          {changedFileCount()} file{changedFileCount() === 1 ? "" : "s"} changed
-        </span>
-        <span class="changes-totals">
-          <Show when={totals().added}>
-            <span class="add">+{totals().added}</span>
-          </Show>
-          <Show when={totals().removed}>
-            <span class="del">−{totals().removed}</span>
-          </Show>
-        </span>
-      </div>
       <For each={groups()}>
-        {(g) => (
-          <div class="change-group">
-            <div class="change-group-head">
-              <span>{g.id === "session" ? filterLabel() : g.label}</span>
-              <span class="count">{g.items.length}</span>
-              <span class="grow" />
-              <Show
-                when={g.id !== "session"}
-                fallback={
-                  <Show when={baselineKey() !== HEAD_KEY}>
-                    <button
-                      type="button"
-                      class="link-button"
-                      title="Start this list over from now"
-                      onClick={() => {
-                        const k = baselineKey();
-                        if (k) void resetBaseline(k, g.items.length);
-                      }}
-                    >
-                      Reset baseline
-                    </button>
-                  </Show>
-                }
-              >
+        {(g) => {
+          const open = () => !foldedGroups().has(g.id);
+          return (
+            <div class="change-group">
+              <div class="change-group-head">
                 <button
                   type="button"
-                  class="link-button"
-                  disabled={busy()}
-                  onClick={() => void stageAll(g.id)}
+                  class="change-group-toggle"
+                  aria-expanded={open()}
+                  onClick={() => toggleGroup(g.id)}
                 >
-                  {g.all}
+                  <span class="tree-chevron dir" classList={{ expanded: open() }} />
+                  <span>{g.id === "session" ? filterLabel() : g.label}</span>
                 </button>
+                <span class="change-group-actions">
+                  <Show
+                    when={g.id !== "session"}
+                    fallback={
+                      <Show when={baselineKey() !== HEAD_KEY}>
+                        <button
+                          type="button"
+                          class="mini-button"
+                          title="Reset baseline: start this list over from now"
+                          onClick={() => {
+                            const k = baselineKey();
+                            if (k) void resetBaseline(k, g.items.length);
+                          }}
+                        >
+                          {ROW_ICONS.discard()}
+                        </button>
+                      </Show>
+                    }
+                  >
+                    <button
+                      type="button"
+                      class="mini-button"
+                      disabled={busy()}
+                      title={g.all}
+                      onClick={() => void stageAll(g.id)}
+                    >
+                      {g.id === "staged" ? ROW_ICONS.minus() : ROW_ICONS.plus()}
+                    </button>
+                  </Show>
+                </span>
+                <span class="count-badge">{g.items.length}</span>
+              </div>
+              <Show when={open()}>
+                <For each={g.items}>{(it) => <ChangeRow item={it} focusList={focusList} />}</For>
               </Show>
             </div>
-            <For each={g.items}>{(it) => <ChangeRow item={it} focusList={focusList} />}</For>
-          </div>
-        )}
+          );
+        }}
       </For>
       <Show when={!items().length}>
         <div class="empty">
@@ -324,6 +367,16 @@ function List() {
       </Show>
     </div>
   );
+}
+
+const [foldedGroups, setFoldedGroups] = createSignal<Set<Group>>(new Set());
+function toggleGroup(g: Group) {
+  setFoldedGroups((s) => {
+    const n = new Set(s);
+    if (n.has(g)) n.delete(g);
+    else n.add(g);
+    return n;
+  });
 }
 
 const sessionItemCount = () => items().filter((i) => i.group === "session").length;
@@ -566,14 +619,120 @@ function GitMissing(props: { configured: string | null }) {
   );
 }
 
+/** "Changes" section: header actions, commit box, the file list. */
+function ChangesSection() {
+  const [open, setOpen] = createSignal(true);
+  const moreMenu = (el: HTMLElement) =>
+    showMenuAt(el, [
+      { label: "Commit & Push", run: () => void commit("push") },
+      { label: "Commit & Sync", run: () => void commit("sync") },
+      { separator: true },
+      { label: "Pull", disabled: !upstream(), run: () => void pull() },
+      { label: upstream() ? "Push" : "Publish Branch", run: () => void push() },
+      { label: "Fetch", run: () => void fetchRemote() },
+      { separator: true },
+      { label: "Stage All Changes", run: () => void stageEverything() },
+      { label: "Unstage All Changes", run: () => void stageAll("staged") },
+      { label: "Stash (Include Untracked)", run: () => void stash() },
+    ]);
+  return (
+    <section class="scm-section scm-changes" classList={{ collapsed: !open() }}>
+      <div class="scm-section-head">
+        <button
+          type="button"
+          class="scm-section-toggle"
+          aria-expanded={open()}
+          onClick={() => setOpen(!open())}
+        >
+          <span class="tree-chevron dir" classList={{ expanded: open() }} />
+          <span>Changes</span>
+        </button>
+        <span class="view-actions scm-actions">
+          <button
+            type="button"
+            class="mini-button"
+            title="Draft Commit Message"
+            disabled={!agents().length || !!drafting()}
+            onClick={() => void draftMessage()}
+          >
+            {SPARKLE()}
+          </button>
+          <button
+            type="button"
+            class="mini-button"
+            title="Stash (Include Untracked)"
+            disabled={!!running()}
+            onClick={() => void stash()}
+          >
+            {SCM_ICONS.stash()}
+          </button>
+          <button
+            type="button"
+            class="mini-button"
+            title={syncTitle()}
+            disabled={!!running()}
+            onClick={() => void sync()}
+          >
+            {SCM_ICONS.sync()}
+          </button>
+          <button type="button" class="mini-button" title="Commit" onClick={() => void commit()}>
+            {SCM_ICONS.check()}
+          </button>
+          <button
+            type="button"
+            class="mini-button"
+            title="Refresh"
+            onClick={() => void refreshGit()}
+          >
+            {SCM_ICONS.refresh()}
+          </button>
+          <button
+            type="button"
+            class="mini-button"
+            title="More Actions…"
+            aria-haspopup="menu"
+            onClick={(e) => moreMenu(e.currentTarget)}
+          >
+            ···
+          </button>
+        </span>
+      </div>
+      <Show when={open()}>
+        <CommitBox />
+        <FilterPicker git />
+        <List />
+      </Show>
+    </section>
+  );
+}
+
+const syncTitle = () => {
+  if (!upstream()) return "Publish Branch";
+  const a = ahead();
+  const b = behind();
+  return a || b ? `Sync Changes ${b}↓ ${a}↑` : "Sync Changes";
+};
+
+async function stageEverything() {
+  const st = gitStatus();
+  if (st?.unstaged.length) await stageAll("unstaged");
+  if (st?.untracked.length) await stageAll("untracked");
+}
+
+const SCM_ICONS = {
+  stash: icon16("M2.5 9.5v3a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-3M8 2v8M5 7l3 3 3-3"),
+  sync: icon16("M13 6.5A5 5 0 0 0 3.5 5M3 9.5A5 5 0 0 0 12.5 11M3.5 2v3h3M12.5 14v-3h-3"),
+  check: icon16("M2.5 8.5 6 12l7.5-8"),
+  refresh: icon16("M13.5 8a5.5 5.5 0 1 1-1.6-3.9M12.5 1.5v3h-3"),
+};
+
 export function ChangesPanel() {
   return (
     <Switch>
       <Match when={gitState()?.state === "repo"}>
         <UndoFailed />
-        <FilterPicker git />
-        <List />
-        <CommitBox />
+        <ChangesSection />
+        <GraphSection />
       </Match>
       <Match when={gitState()?.state === "notRepo"}>
         <FilesSince />

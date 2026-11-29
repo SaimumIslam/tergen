@@ -156,6 +156,27 @@ fn codex_tokens_prompts_and_patches() {
     );
 }
 
+#[test]
+fn codex_rate_limit() {
+    let mut p = CodexParser::default();
+    let t = feed(
+        &mut p,
+        &[
+            r#"{"timestamp":"2026-11-23T10:00:00Z","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"primary":{"used_percent":5.0,"window_minutes":10080,"resets_at":1778904925},"secondary":null,"plan_type":"free"}}}"#.into(),
+            r#"{"timestamp":"2026-11-23T10:00:01Z","type":"event_msg","payload":{"type":"token_count","info":null,"rate_limits":{"primary":null}}}"#.into(),
+        ],
+    );
+    assert_eq!(
+        t.limit,
+        Some(RateLimit {
+            plan: Some("free".into()),
+            used_percent: 5.0,
+            window_minutes: Some(10080),
+            resets_at: Some(1_778_904_925),
+        })
+    );
+}
+
 fn append(path: &Path, text: &str) {
     let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
     f.write_all(text.as_bytes()).unwrap();
@@ -305,4 +326,17 @@ fn real_transcript() {
         );
     }
     println!("plan {:?}", t.plan.map(|p| p.id));
+}
+
+#[test]
+fn codex_latest_limits_reads_newest_rollout() {
+    let home = tempfile::tempdir().unwrap();
+    let day = home.path().join("sessions/2026/11/23");
+    std::fs::create_dir_all(&day).unwrap();
+    let line = r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"plan_type":"plus","primary":{"used_percent":28.0,"window_minutes":300,"resets_at":100},"secondary":{"used_percent":52.0,"window_minutes":10080,"resets_at":200}}}}"#;
+    std::fs::write(day.join("rollout-a.jsonl"), format!("{{}}\n{line}\n")).unwrap();
+    let (limits, _) = super::codex::latest_limits(home.path()).unwrap();
+    assert_eq!(limits.len(), 2);
+    assert_eq!(limits[1].window_minutes, Some(10080));
+    assert_eq!(limits[0].plan.as_deref(), Some("plus"));
 }

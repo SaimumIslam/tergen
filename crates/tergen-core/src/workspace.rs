@@ -189,6 +189,72 @@ pub fn rename(root: &Path, from: &str, to: &str) -> Result<(), FsError> {
     Ok(())
 }
 
+/// A free path for a copy of `rel`: `rel` itself if unused, else
+/// "name copy.ext", "name copy 2.ext", … (like Finder / Zed).
+pub fn free_copy_name(root: &Path, rel: &str) -> Result<String, FsError> {
+    if resolve(root, rel)?.symlink_metadata().is_err() {
+        return Ok(rel.to_string());
+    }
+    let (dir, name) = match rel.rsplit_once('/') {
+        Some((d, n)) => (format!("{d}/"), n),
+        None => (String::new(), rel),
+    };
+    // Dot-files (".env") and folders keep the whole name as the stem.
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 && !resolve(root, rel)?.is_dir() => (&name[..i], &name[i..]),
+        _ => (name, ""),
+    };
+    for n in 1..10_000 {
+        let suffix = if n == 1 { " copy".to_string() } else { format!(" copy {n}") };
+        let candidate = format!("{dir}{stem}{suffix}{ext}");
+        if resolve(root, &candidate)?.symlink_metadata().is_err() {
+            return Ok(candidate);
+        }
+    }
+    Err(FsError::Exists(rel.into()))
+}
+
+/// Copy a file or folder (recursively) to `to`; with `auto_name` a taken
+/// `to` becomes "… copy". Never overwrites. Returns the path written.
+pub fn copy(root: &Path, from: &str, to: &str, auto_name: bool) -> Result<String, FsError> {
+    let src = resolve(root, from)?;
+    if src.symlink_metadata().is_err() {
+        return Err(FsError::NotFound(from.into()));
+    }
+    let to = if auto_name { free_copy_name(root, to)? } else { to.to_string() };
+    let dst = resolve(root, &to)?;
+    if dst.symlink_metadata().is_ok() {
+        return Err(FsError::Exists(to));
+    }
+    if dst.starts_with(&src) {
+        return Err(FsError::Io(std::io::Error::other(format!("can't copy {from} into itself"))));
+    }
+    if let Some(parent) = dst.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    copy_tree(&src, &dst)?;
+    Ok(to)
+}
+
+fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
+    let meta = src.symlink_metadata()?;
+    if meta.file_type().is_symlink() {
+        #[cfg(unix)]
+        return std::os::unix::fs::symlink(std::fs::read_link(src)?, dst);
+        #[cfg(not(unix))]
+        return std::fs::copy(src, dst).map(|_| ());
+    }
+    if meta.is_dir() {
+        std::fs::create_dir(dst)?;
+        for entry in std::fs::read_dir(src)? {
+            let entry = entry?;
+            copy_tree(&entry.path(), &dst.join(entry.file_name()))?;
+        }
+        return Ok(());
+    }
+    std::fs::copy(src, dst).map(|_| ())
+}
+
 /// Move to the OS trash (never a permanent delete).
 pub fn trash(root: &Path, rel: &str) -> Result<(), FsError> {
     if rel.is_empty() {
@@ -436,6 +502,26 @@ mod tests {
         assert!(matches!(rename(r, "src/renamed.ts", "src/main.rs"), Err(FsError::Exists(_))));
         assert!(trash(r, "").is_err());
         assert!(trash(r, "../outside").is_err());
+    }
+
+    #[test]
+    fn copies_files_and_folders_without_overwriting() {
+        let dir = project();
+        let r = dir.path();
+        // Duplicate in place: "main copy.rs", then "main copy 2.rs".
+        assert_eq!(copy(r, "src/main.rs", "src/main.rs", true).unwrap(), "src/main copy.rs");
+        assert_eq!(copy(r, "src/main.rs", "src/main.rs", true).unwrap(), "src/main copy 2.rs");
+        assert_eq!(std::fs::read_to_string(r.join("src/main copy.rs")).unwrap(), "fn main() {}\n");
+        // Without auto_name a taken target is an error, never an overwrite.
+        assert!(matches!(copy(r, "a2.txt", "B.txt", false), Err(FsError::Exists(_))));
+        // Folders copy recursively; dot-files keep their whole name.
+        assert_eq!(copy(r, "src", "lib", true).unwrap(), "lib");
+        assert!(r.join("lib/main.rs").exists() && r.join("lib/nested").is_dir());
+        assert_eq!(copy(r, ".gitignore", ".gitignore", true).unwrap(), ".gitignore copy");
+        // Not into itself, not outside the project.
+        assert!(copy(r, "src", "src/inner", false).is_err());
+        assert!(matches!(copy(r, "a2.txt", "../x", false), Err(FsError::OutsideRoot(_))));
+        assert!(matches!(copy(r, "nope", "x", false), Err(FsError::NotFound(_))));
     }
 
     #[test]

@@ -32,7 +32,7 @@ vi.mock("../ipc", () => ({
 }));
 
 vi.mock("../layout/Confirm", () => ({ ask: async () => "discard" }));
-vi.mock("../app/state", () => ({ showToast: () => {} }));
+vi.mock("../app/state", () => ({ showToast: () => {}, setEditorVisible: () => {} }));
 
 const {
   closeAllTabs,

@@ -9,7 +9,8 @@ import { scopeOf } from "../commands/dispatcher";
 import type { Command } from "../commands/registry";
 import { activeTab, openDiff, openFile } from "../editor/tabs";
 import type { FileDiff } from "../ipc";
-import { baselineKey, sinceChanges } from "./filter";
+import { baselineInfo } from "./baselines";
+import { baselineKey, setChangesFilter, sinceChanges } from "./filter";
 import { hunkTargetLine } from "./hunks";
 import {
   busy,
@@ -99,6 +100,24 @@ export function current(): {
 const viewGroup = (it: Item) => it.group === "staged";
 
 /** Open an item's diff; `at` chooses the hunk to land on. Focus moves to the diff. */
+/**
+ * "Review →" (design): Changes filtered to what the session changed since it
+ * started, and the first changed file opened.
+ */
+export function reviewSession(sessionId: string): void {
+  setChangesFilter(baselineInfo(sessionId) ? sessionId : "all");
+  setSidebarVisible(true);
+  setSidebarTab("changes");
+  // The filtered list loads asynchronously; open the first file once it's there.
+  let tries = 0;
+  const openFirst = () => {
+    const first = items()[0];
+    if (first) openItem(first, "first", false);
+    else if (++tries < 10) setTimeout(openFirst, 100);
+  };
+  afterPaint(openFirst);
+}
+
 export function openItem(it: Item, at: "first" | "last" = "first", focus = true): void {
   setSelectedItem({ group: it.group, path: it.change.path });
   const key = it.group === "session" ? (baselineKey() ?? undefined) : undefined;

@@ -2,7 +2,9 @@
 //! `<codex home>/sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl`; each line is
 //! `{timestamp, type, payload}`. The first is `session_meta` with the cwd.
 
-use super::{clip, mtime, parse_time, same_dir, Line, Parser, Prompt, Transcript, Usage};
+use super::{
+    clip, mtime, parse_time, same_dir, Line, Parser, Prompt, RateLimit, Transcript, Usage,
+};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Read};
@@ -82,6 +84,77 @@ pub fn find(
     best.map(|(_, p)| p)
 }
 
+/// Both windows of a `rate_limits` object (Codex: primary ≈ 5 hours,
+/// secondary ≈ weekly), in that order.
+pub fn rate_limits(r: &Value) -> Vec<RateLimit> {
+    let plan = r.get("plan_type").and_then(Value::as_str).map(str::to_string);
+    ["primary", "secondary"]
+        .iter()
+        .filter_map(|k| {
+            let w = r.get(*k).filter(|w| !w.is_null())?;
+            Some(RateLimit {
+                plan: plan.clone(),
+                used_percent: w.get("used_percent").and_then(Value::as_f64)?,
+                window_minutes: w.get("window_minutes").and_then(Value::as_u64),
+                resets_at: w.get("resets_at").and_then(Value::as_u64),
+            })
+        })
+        .collect()
+}
+
+/// Account limits as of the newest rollout (any project): what the Agents
+/// view shows without a running session. `(limits, file mtime ms)`.
+pub fn latest_limits(home: &Path) -> Option<(Vec<RateLimit>, u64)> {
+    let mut files: Vec<(SystemTime, PathBuf)> = Vec::new();
+    for day in recent_day_dirs(&home.join("sessions")) {
+        for e in std::fs::read_dir(&day).into_iter().flatten().flatten() {
+            let path = e.path();
+            if path.extension().is_some_and(|x| x == "jsonl") {
+                if let Some(m) = mtime(&path) {
+                    files.push((m, path));
+                }
+            }
+        }
+    }
+    files.sort_by_key(|f| std::cmp::Reverse(f.0));
+    // Newest file that has limits; only the tail is read.
+    for (m, path) in files.into_iter().take(5) {
+        let Ok(mut f) = std::fs::File::open(&path) else { continue };
+        let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+        let start = len.saturating_sub(2 * 1024 * 1024);
+        use std::io::Seek;
+        if f.seek(std::io::SeekFrom::Start(start)).is_err() {
+            continue;
+        }
+        let mut buf = Vec::new();
+        if f.read_to_end(&mut buf).is_err() {
+            continue;
+        }
+        let text = String::from_utf8_lossy(&buf);
+        for line in text.lines().rev().filter(|l| l.contains("\"rate_limits\"")) {
+            let Ok(v) = serde_json::from_str::<Value>(line) else { continue };
+            let Some(r) = v.get("payload").and_then(|p| p.get("rate_limits")) else { continue };
+            let limits = rate_limits(r);
+            if !limits.is_empty() {
+                let ms = m.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64);
+                return Some((limits, ms.unwrap_or(0)));
+            }
+        }
+    }
+    None
+}
+
+/// `rate_limits` → the primary window (the one that blocks first).
+fn rate_limit(r: &Value) -> Option<RateLimit> {
+    let p = r.get("primary").filter(|p| !p.is_null())?;
+    Some(RateLimit {
+        plan: r.get("plan_type").and_then(Value::as_str).map(str::to_string),
+        used_percent: p.get("used_percent").and_then(Value::as_f64)?,
+        window_minutes: p.get("window_minutes").and_then(Value::as_u64),
+        resets_at: p.get("resets_at").and_then(Value::as_u64),
+    })
+}
+
 #[derive(Default)]
 pub struct CodexParser {
     total: Usage,
@@ -117,6 +190,9 @@ impl Parser for CodexParser {
                 }
             }
             ("event_msg", "token_count") => {
+                if let Some(limit) = p.get("rate_limits").and_then(rate_limit) {
+                    t.limit = Some(limit);
+                }
                 let Some(info) = p.get("info").filter(|i| !i.is_null()) else { return Line::Known };
                 if let Some(w) = info.get("model_context_window").and_then(Value::as_u64) {
                     t.window = Some(w);

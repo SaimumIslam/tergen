@@ -124,6 +124,40 @@ export interface GitBranch {
   behind: number;
 }
 
+export interface BranchEntry {
+  name: string;
+  current: boolean;
+  remote: boolean;
+  last: string;
+  /** Unix seconds. */
+  at: number;
+}
+
+export interface CommitEntry {
+  hash: string;
+  subject: string;
+  /** Unix seconds. */
+  at: number;
+  /** Refs at this commit: "HEAD -> main", "origin/main", "tag: v1". */
+  refs: string[];
+}
+
+/** One commit that touched a file (View History). */
+export interface FileCommit {
+  hash: string;
+  subject: string;
+  author: string;
+  /** Unix seconds. */
+  at: number;
+  /** The file's path in that commit; differs before a rename. */
+  path: string;
+}
+
+export interface GitRemoteInfo {
+  outgoing: CommitEntry[];
+  lastFetch: number | null;
+}
+
 export interface GitStatus {
   branch: GitBranch;
   staged: GitChange[];
@@ -199,6 +233,12 @@ export interface RecentProject {
   name: string;
   openedAt: number;
   exists: boolean;
+  /** The folder is a git checkout. */
+  git: boolean;
+  /** Checked-out branch, or short commit when detached. */
+  branch?: string;
+  /** Agent sessions saved with the project. */
+  sessions: number;
 }
 
 export interface DirEntry {
@@ -242,6 +282,55 @@ export interface SearchResult {
   truncated: boolean;
 }
 
+export interface AgentLimits {
+  agent: string;
+  limits: RateLimit[];
+  /** ms */
+  observedAt: number;
+}
+
+// ---------- containers (docker CLI) ----------
+
+export interface DockerContainer {
+  id: string;
+  name: string;
+  image: string;
+  state: string;
+  status: string;
+  ports: string;
+  project: string | null;
+  created: string;
+}
+export interface DockerImage {
+  id: string;
+  repository: string;
+  tag: string;
+  size: string;
+  created: string;
+}
+export interface DockerNetwork {
+  id: string;
+  name: string;
+  driver: string;
+  created: string;
+}
+export interface DockerVolume {
+  name: string;
+  driver: string;
+  project: string | null;
+}
+export type DockerSnapshot =
+  | { state: "missing" }
+  | { state: "error"; message: string }
+  | {
+      state: "ok";
+      containers: DockerContainer[];
+      images: DockerImage[];
+      networks: DockerNetwork[];
+      volumes: DockerVolume[];
+    };
+export type DockerKind = "container" | "image" | "network" | "volume";
+
 // ---------- project search (plan.md Phase 10) ----------
 
 export interface TextQuery {
@@ -251,6 +340,24 @@ export interface TextQuery {
   regex: boolean;
   /** Project-relative folder; null = whole project. */
   scope: string | null;
+  /** Comma-separated globs ("files to include" / "files to exclude"). */
+  include: string;
+  exclude: string;
+}
+
+export interface ReplaceRequest {
+  query: TextQuery;
+  replacement: string;
+  preserveCase: boolean;
+  paths: string[];
+  /** Only this 1-based line of the single path. */
+  line?: number | null;
+}
+
+export interface ReplaceResult {
+  files: number;
+  replaced: number;
+  skipped: [string, string][];
 }
 
 export interface LineHit {
@@ -305,6 +412,24 @@ export interface AgentStatus {
   plan: { id: string; markdown: string } | null;
   promptCount: number;
   promptsVersion: number;
+  /** Account usage limit, when the agent logs it (Codex). */
+  limit: RateLimit | null;
+}
+
+export interface SessionPorts {
+  id: number;
+  ports: number[];
+  program: string | null;
+  /** The foreground job is what listens (not one started with `&`). */
+  foreground: boolean;
+}
+
+export interface RateLimit {
+  plan: string | null;
+  usedPercent: number;
+  windowMinutes: number | null;
+  /** Unix seconds. */
+  resetsAt: number | null;
 }
 
 export interface HistoryEntry {
@@ -352,6 +477,11 @@ export interface UpdateInfo {
   notes: string | null;
   downloaded: boolean;
 }
+
+export type ClipboardPaste =
+  | { kind: "files"; paths: string[] }
+  | { kind: "image" }
+  | { kind: "text" };
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -404,6 +534,7 @@ export const ipc = {
 
   /** Foreground program name if something other than the shell is running. */
   sessionBusy: (id: number): Promise<string | null> => call("session_busy", { id }),
+  sessionPorts: (ids: number[]): Promise<SessionPorts[]> => call("session_ports", { ids }),
 
   sessionClose: (id: number): Promise<void> => call("session_close", { id }),
 
@@ -432,6 +563,10 @@ export const ipc = {
     return readText();
   },
 
+  /** How a terminal paste should treat the clipboard (files, image, or text). */
+  clipboardPasteKind: (): Promise<ClipboardPaste> =>
+    inTauri ? call("clipboard_paste_kind") : Promise.resolve({ kind: "text" }),
+
   clipboardWrite: async (text: string): Promise<void> => {
     const { writeText } = await import("@tauri-apps/plugin-clipboard-manager");
     return writeText(text);
@@ -455,6 +590,14 @@ export const ipc = {
     const r = await open({ directory: true, multiple: false, title, defaultPath });
     return typeof r === "string" ? r : null;
   },
+
+  /** Native save dialog used to name a new project folder. Null when cancelled. */
+  pickNewFolder: async (defaultPath?: string): Promise<string | null> => {
+    if (!inTauri) return null;
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    return (await save({ title: "New Project", defaultPath })) ?? null;
+  },
+  projectCreate: (path: string): Promise<void> => call("project_create", { path }),
 
   gitCloneName: (url: string): Promise<string | null> =>
     inTauri ? call("git_clone_name", { url }) : Promise.resolve(null),
@@ -491,6 +634,9 @@ export const ipc = {
   createDir: (path: string): Promise<void> => call("fs_create_dir", { path }),
   rename: (from: string, to: string): Promise<void> => call("fs_rename", { from, to }),
   trash: (path: string): Promise<void> => call("fs_trash", { path }),
+  /** Copy inside the project; `autoName` turns a taken target into "… copy". Returns the new path. */
+  copyPath: (from: string, to: string, autoName: boolean): Promise<string> =>
+    call("fs_copy", { from, to, autoName }),
   absolutePath: (path: string): Promise<string> => call("fs_absolute", { path }),
   reveal: (path: string): Promise<void> => call("fs_reveal", { path }),
   openExternal: (path: string): Promise<void> => call("fs_open_external", { path }),
@@ -510,6 +656,13 @@ export const ipc = {
   quickOpenSearch: (query: string, limit: number): Promise<SearchResult> =>
     call("quick_open_search", { query, limit }),
   searchText: (query: TextQuery): Promise<TextSearchResult> => call("search_text", { query }),
+  agentLimits: (): Promise<AgentLimits[]> => call("agent_limits"),
+  dockerSnapshot: (): Promise<DockerSnapshot> => call("docker_snapshot"),
+  dockerAction: (kind: DockerKind, verb: string, id: string): Promise<void> =>
+    call("docker_action", { kind, verb, id }),
+  dockerPrune: (kind: DockerKind): Promise<string> => call("docker_prune", { kind }),
+  searchReplace: (request: ReplaceRequest): Promise<ReplaceResult> =>
+    call("search_replace", { request }),
   searchCancel: (): Promise<void> => (inTauri ? call("search_cancel") : Promise.resolve()),
 
   // ---------- git ----------
@@ -517,6 +670,22 @@ export const ipc = {
   gitStatus: (): Promise<GitState> =>
     inTauri ? call("git_status") : Promise.resolve({ state: "notRepo" }),
   gitDiff: (path: string, staged: boolean): Promise<FileDiff> => call("git_diff", { path, staged }),
+  gitRemoteInfo: (): Promise<GitRemoteInfo> => call("git_remote_info"),
+  gitBranches: (): Promise<BranchEntry[]> => call("git_branches"),
+  gitCheckout: (name: string): Promise<void> => call("git_checkout", { name }),
+  gitCreateBranch: (name: string): Promise<void> => call("git_create_branch", { name }),
+  gitFetch: (): Promise<void> => call("git_fetch"),
+  gitSync: (ahead: boolean, behind: boolean, upstream: boolean): Promise<void> =>
+    call("git_sync", { ahead, behind, upstream }),
+  gitStash: (): Promise<void> => call("git_stash"),
+  gitLog: (limit?: number): Promise<CommitEntry[]> => call("git_log", { limit }),
+  gitFileLog: (path: string, limit?: number): Promise<FileCommit[]> =>
+    call("git_file_log", { path, limit }),
+  /** Web link to lines of a file at HEAD; null without a usable remote. */
+  gitPermalink: (path: string, start: number, end: number): Promise<string | null> =>
+    call("git_permalink", { path, start, end }),
+  gitCommitFileDiff: (hash: string, path: string): Promise<FileDiff> =>
+    call("git_commit_file_diff", { hash, path }),
 
   // Session baselines (features.md §8.2). `key` is a session id or "head".
   baselineTake: (key: string, reset = false): Promise<BaselineInfo> =>

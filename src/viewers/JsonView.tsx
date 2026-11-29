@@ -1,13 +1,37 @@
-import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createMemo, createSignal, For, type JSX, Match, Show, Switch } from "solid-js";
+import { Portal } from "solid-js/web";
 import { showToast } from "../app/state";
 import { replaceText, revealLine, type Tab } from "../editor/tabs";
 import { copyText } from "./common";
 import { detectJsonIndent, type JsonNode, type JsonParse, jsonPath, stringify } from "./json";
+import { viewerToolsSlot } from "./TextViewer";
 
 /** Children shown per object/array before "Show more". */
 const PAGE = 200;
 
 type Path = (string | number)[];
+
+const icon = (body: JSX.Element) => (
+  <svg class="action-icon" viewBox="0 0 16 16" aria-hidden="true">
+    {body}
+  </svg>
+);
+
+const ICONS = {
+  copyPath: () =>
+    icon(
+      <path d="M6.5 9.5l3-3M7 4.5l1.3-1.3a2.47 2.47 0 0 1 3.5 3.5L10.5 8M9 11.5l-1.3 1.3a2.47 2.47 0 0 1-3.5-3.5L5.5 8" />,
+    ),
+  copy: () =>
+    icon(
+      <path d="M6 5.5h6.5a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1zM11 3.5V3a1 1 0 0 0-1-1H3.5a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1H4" />,
+    ),
+  expand: () => icon(<path d="M4.5 6 8 2.5 11.5 6M4.5 10 8 13.5l3.5-3.5" />),
+  collapse: () => icon(<path d="M4.5 2.5 8 6l3.5-3.5M4.5 13.5 8 10l3.5 3.5" />),
+  format: () => icon(<path d="M2.5 3.5h11M5.5 6.5h8M5.5 9.5h8M2.5 12.5h11" />),
+  minify: () => icon(<path d="M2 8h12M4 5.5 6.5 8 4 10.5M12 5.5 9.5 8l2.5 2.5" />),
+  sort: () => icon(<path d="M2.5 4h6.5M2.5 8h4.5M2.5 12h2.5M12 3v10M10 11l2 2 2-2" />),
+};
 
 export function JsonView(props: { tab: Tab; parsed: JsonParse; text: string }) {
   // Open/closed: a base rule plus per-node flips.
@@ -49,90 +73,120 @@ export function JsonView(props: { tab: Tab; parsed: JsonParse; text: string }) {
 
   const indent = () => detectJsonIndent(props.text);
 
+  const tools = () => (
+    <>
+      <span class="json-path" title="Path of the selected value">
+        {jsonPath(sel())}
+      </span>
+      <button
+        type="button"
+        class="mini-button"
+        title="Copy path"
+        aria-label="Copy path"
+        onClick={() => void copyText(jsonPath(sel()), "Copied JSON path")}
+      >
+        {ICONS.copyPath()}
+      </button>
+      <button
+        type="button"
+        class="mini-button"
+        title="Copy value"
+        aria-label="Copy value"
+        disabled={!selected()}
+        onClick={() => {
+          const n = selected();
+          if (n) void copyText(stringify(n, 2), "Copied value");
+        }}
+      >
+        {ICONS.copy()}
+      </button>
+      <span class="viewer-tools-sep" />
+      <button
+        type="button"
+        class="mini-button"
+        title="Expand all"
+        aria-label="Expand all"
+        onClick={() => {
+          setFlips({});
+          setBase("all");
+        }}
+      >
+        {ICONS.expand()}
+      </button>
+      <button
+        type="button"
+        class="mini-button"
+        title="Collapse all"
+        aria-label="Collapse all"
+        onClick={() => {
+          setFlips({});
+          setBase("none");
+        }}
+      >
+        {ICONS.collapse()}
+      </button>
+      <span class="viewer-tools-sep" />
+      <button
+        type="button"
+        class="mini-button"
+        aria-label="Format"
+        disabled={!editable()}
+        title={props.parsed.jsonc ? `Format · ${lossy}` : `Format · indent with ${indent()} spaces`}
+        onClick={() => {
+          const r = props.parsed.root;
+          if (r) write(`${stringify(r, indent())}\n`, "Formatted");
+        }}
+      >
+        {ICONS.format()}
+      </button>
+      <button
+        type="button"
+        class="mini-button"
+        aria-label="Minify"
+        disabled={!editable()}
+        title={props.parsed.jsonc ? `Minify · ${lossy}` : "Minify · one line, no spaces"}
+        onClick={() => {
+          const r = props.parsed.root;
+          if (r) write(`${stringify(r, 0)}\n`, "Minified");
+        }}
+      >
+        {ICONS.minify()}
+      </button>
+      <button
+        type="button"
+        class="mini-button"
+        aria-label="Sort keys"
+        disabled={!editable()}
+        title={props.parsed.jsonc ? `Sort keys · ${lossy}` : "Sort keys · A → Z, at every level"}
+        onClick={() => {
+          const r = props.parsed.root;
+          if (r) write(`${stringify(r, indent(), true)}\n`, "Sorted keys");
+        }}
+      >
+        {ICONS.sort()}
+      </button>
+    </>
+  );
+
   return (
     <div class="viewer-col">
-      <div class="viewer-tools">
-        <span class="json-path" title="Path of the selected value">
-          {jsonPath(sel())}
-        </span>
-        <span class="viewer-tools-gap" />
-        <button
-          type="button"
-          class="btn small"
-          onClick={() => void copyText(jsonPath(sel()), "Copied JSON path")}
-        >
-          Copy path
-        </button>
-        <button
-          type="button"
-          class="btn small"
-          disabled={!selected()}
-          onClick={() => {
-            const n = selected();
-            if (n) void copyText(stringify(n, 2), "Copied value");
-          }}
-        >
-          Copy value
-        </button>
-        <span class="viewer-tools-sep" />
-        <button
-          type="button"
-          class="btn small"
-          onClick={() => {
-            setFlips({});
-            setBase("all");
-          }}
-        >
-          Expand all
-        </button>
-        <button
-          type="button"
-          class="btn small"
-          onClick={() => {
-            setFlips({});
-            setBase("none");
-          }}
-        >
-          Collapse all
-        </button>
-        <span class="viewer-tools-sep" />
-        <button
-          type="button"
-          class="btn small"
-          disabled={!editable()}
-          title={props.parsed.jsonc ? lossy : `Indent with ${indent()} spaces`}
-          onClick={() => {
-            const r = props.parsed.root;
-            if (r) write(`${stringify(r, indent())}\n`, "Formatted");
-          }}
-        >
-          Format
-        </button>
-        <button
-          type="button"
-          class="btn small"
-          disabled={!editable()}
-          title={props.parsed.jsonc ? lossy : "One line, no spaces"}
-          onClick={() => {
-            const r = props.parsed.root;
-            if (r) write(`${stringify(r, 0)}\n`, "Minified");
-          }}
-        >
-          Minify
-        </button>
-        <button
-          type="button"
-          class="btn small"
-          disabled={!editable()}
-          title={props.parsed.jsonc ? lossy : "Sort object keys, A → Z, at every level"}
-          onClick={() => {
-            const r = props.parsed.root;
-            if (r) write(`${stringify(r, indent(), true)}\n`, "Sorted keys");
-          }}
-        >
-          Sort keys
-        </button>
-      </div>
+      {/* In the viewer bar when it's on screen (one row), else a row of its own. */}
+      <Show
+        when={viewerToolsSlot(props.tab.id)}
+        keyed
+        fallback={
+          <div class="viewer-tools">
+            <span class="viewer-tools-gap" />
+            {tools()}
+          </div>
+        }
+      >
+        {(el) => (
+          <Portal mount={el} ref={(d) => d.classList.add("viewer-bar-tools-inner")}>
+            {tools()}
+          </Portal>
+        )}
+      </Show>
       <div class="viewer-scroll json-tree">
         <Show when={props.parsed.root}>
           {(root) => (

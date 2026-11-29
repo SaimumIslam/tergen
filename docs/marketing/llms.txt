@@ -1,0 +1,65 @@
+# tergen
+
+> tergen is an open-source desktop workspace for terminal coding agents. It runs agents such as Claude Code and Codex in real terminals next to your dev server, shows what they change as live diffs, and lets you stage or discard those changes one hunk at a time. It ships no model.
+
+Status: early version (0.1.0). License: MIT. Platforms: macOS 13+, Linux, Windows. Last updated: 2026-11-29.
+
+## Links
+
+- [Website](https://saimumislam.github.io/tergen/)
+- [Pricing](https://saimumislam.github.io/tergen/pricing.md)
+- [Downloads](https://github.com/SaimumIslam/tergen/releases)
+- [Source code](https://github.com/SaimumIslam/tergen)
+- [Feature specification](https://github.com/SaimumIslam/tergen/blob/main/docs/features.md)
+- [Issues](https://github.com/SaimumIslam/tergen/issues)
+
+## Install from source
+
+Needs git, Node 20+, pnpm, Rust 1.90+ and the Tauri prerequisites.
+
+```sh
+git clone https://github.com/SaimumIslam/tergen
+cd tergen
+pnpm install
+pnpm dev
+```
+
+## Questions and answers
+
+### What is tergen?
+
+tergen is an open-source desktop workspace for terminal coding agents. It runs agents such as Claude Code and Codex in real terminals next to your dev server, shows what they change as live diffs, and lets you stage or discard those changes one hunk at a time. It ships no model.
+
+### How do I review changes made by Claude Code or Codex?
+
+Start the agent in a tergen tab. tergen snapshots the working tree when the session starts, so the Changes panel can show only what happened since then. In the diff, move between hunks with j and k, press s to stage, x to discard, u to undo, or a to send a hunk to the agent.
+
+### Which coding agents work with tergen?
+
+Any command-line agent runs in a tergen terminal. Claude Code, Codex, Gemini CLI and OpenCode are detected automatically when installed, and other commands can be added as custom profiles. Context use, cost, plan cards and prompt history are available for Claude Code and Codex.
+
+### Can I run several coding agents at the same time?
+
+Yes. Each agent gets its own session tab, and up to four terminals can sit side by side. To stop agents from editing the same files, start each one in its own git worktree on its own branch, then bring its work back as unstaged changes and review it.
+
+### Is tergen an IDE?
+
+No. tergen is built for running agents and reviewing their work, with an editor for inspection and quick fixes. It leaves out language servers, autocomplete, diagnostics, a debugger and built-in AI chat. Keep your IDE for heavy development by hand.
+
+### Does tergen send my code anywhere?
+
+tergen has no accounts or cloud service, collects no telemetry by default and calls no model APIs. The agents you run inside it send data to their own providers under their own terms. Release builds check for updates, and you can turn that check off in settings.
+
+### Is tergen free, and can I download it?
+
+tergen is free and open source under the MIT license, for macOS, Linux and Windows. It is an early version. Installers are listed in the download section once a release is published on GitHub, and you can also build it from source. Your agent subscription or API usage is billed separately.
+
+## Scope
+
+| Area | Included | Left out |
+|---|---|---|
+| Terminals | Real terminals, tabs, up to four splits | Remote or SSH workspaces |
+| Review | Diffs, hunk staging, discard with undo, commit | Merge conflict resolution, pull requests |
+| Editing | Highlighting, multi-cursor, find, quick fixes | Language servers, autocomplete, diagnostics, debugger |
+| AI | Runs the agent CLIs you already have | Built-in chat, model APIs, API key management |
+| Extending | Custom profiles, key remapping, themes | Plugin marketplace |
