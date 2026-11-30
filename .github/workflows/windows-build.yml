@@ -1,0 +1,48 @@
+name: Windows Build
+
+# Manually triggered Windows installer build.
+# Run from GitHub -> Actions -> "Windows Build" -> "Run workflow".
+#
+# Uploads the NSIS .exe installer and the .msi as a workflow artifact.
+# It publishes nothing; releases come from release.yml.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  build:
+    name: Build Windows installers
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # No updater feature and no release config, so no signing key is needed.
+      - run: pnpm tauri build
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: tergen-windows-installers
+          path: |
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/msi/*.msi
+          if-no-files-found: error
+          retention-days: 30
