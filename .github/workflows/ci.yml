@@ -1,9 +1,9 @@
 name: CI
 
+# Manual only, to save GitHub Actions minutes (a run takes about 10 minutes).
+# Run from GitHub -> Actions -> "CI" -> "Run workflow".
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
