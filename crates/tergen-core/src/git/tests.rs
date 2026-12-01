@@ -502,7 +502,12 @@ fn clone_local_repo_reports_progress_and_refuses_existing_folder() {
     let missing = parent.join("nope").to_string_lossy().into_owned();
     let err = clone(&f.git, &missing, &parent, "bad", &procs, &cancel, |_| {}).unwrap_err();
     assert!(!parent.join("bad").exists());
-    assert!(err.to_string().to_lowercase().contains("does not exist"), "{err}");
+    // Git words a missing local repository differently on Windows.
+    let why = err.to_string().to_lowercase();
+    assert!(
+        why.contains("does not exist") || why.contains("does not appear to be a git repository"),
+        "{err}"
+    );
     assert!(clone(&f.git, "--upload-pack=x", &parent, "y", &procs, &cancel, |_| {}).is_err());
 
     // Cancelled before it starts: no folder.
