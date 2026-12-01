@@ -109,6 +109,10 @@ jobs:
         run: scripts/measure-startup.sh target/release/bundle/macos/tergen.app 5 3500
       - name: Measure (Linux)
         if: runner.os == 'Linux'
+        # No D-Bus session: the runner's bus cannot see the Xvfb display, and
+        # GTK waits up to 25 s for a desktop portal that never answers.
+        env:
+          DBUS_SESSION_BUS_ADDRESS: "disabled:"
         run: xvfb-run -a scripts/measure-startup.sh target/release/tergen 5 3500
       - name: Measure (Windows)
         if: runner.os == 'Windows'
