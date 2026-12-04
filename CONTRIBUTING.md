@@ -52,7 +52,7 @@ For interface-only work, `pnpm web:dev` runs the front end in a browser. Backend
 
 ## Check your change
 
-CI runs these on every pull request. Run them locally first:
+CI does not run automatically. Run these locally; to check all three platforms, start the *CI* workflow by hand (GitHub → Actions → *CI* → *Run workflow*).
 
 ```sh
 pnpm check                                             # lint, type check, front-end tests
