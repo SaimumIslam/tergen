@@ -232,7 +232,26 @@ Bundled, no setup:
 
 Support level: highlighting + indentation + bracket behavior. YAML, TOML, and Shell are added because agent workflows constantly touch configs and scripts.
 
-No language servers, autocomplete, or diagnostics in V1.
+V1 had no language servers, autocomplete or diagnostics. V2 adds them as editor assists (§9.1).
+
+### 9.1 Editor assists (V2)
+
+Built in, each behind one setting, each loaded as its own chunk on first use (details: `docs/editor-plan.md`):
+
+| Feature | Default | Runs |
+|---|---|---|
+| Auto rename tag (HTML/JSX/Vue/Svelte/XML) | on | on typing |
+| Autocomplete (words, keywords, imports) + path completion | on | on typing |
+| Todos view (TODO/FIXME/… in comments) | on | when the panel opens; rescans changed files |
+| Inline blame (cursor line) + change gutter | on | on open, save, git refresh |
+| Lint on save with the project's linter (Biome, ESLint, Ruff; clippy opt-in) + inline messages | on | on open and save |
+| Spell checker (comments; strings optional; bundled en_US) | on | idle, visible lines only |
+| Format Document (⇧⌥F) with the project's formatter; format on save optional | on / save off | on command or save |
+| Import cost | on | on open and save, cached |
+| Language servers (opt-in, configured per language) | **off** | lazily, per language, stopped when idle |
+| Inline runtime logs (Node `console.*` in plain shell sessions, never agent sessions) | **off** | while a program runs |
+
+Rules: nothing at startup; heavy work in Rust; decorations for the visible range only; only tag rename and completion react to keystrokes; missing tools hide the feature quietly; tools are never downloaded.
 
 ---
 
@@ -343,7 +362,7 @@ On reopening a project:
 
 ### 14.2 Rules
 - Nothing slow on the UI thread: file IO, git, PTY, and watching all run in background tasks.
-- No startup scans, indexing, or language servers.
+- No startup scans or indexing. The Todos view scans when its panel first opens. Language servers run only when the user opts in, start when a matching file opens, and stop when idle.
 - Diffs are computed only when viewed.
 - Closed tabs and sessions free their memory and processes immediately.
 
@@ -361,8 +380,8 @@ On reopening a project:
 - Built-in AI chat, model APIs, API-key management
 - Agent orchestration, multi-agent automation, storing conversations (History keeps only a small 7-day index of prompts; the agent's own files stay the source)
 - Plugins / extension marketplace
-- Language servers, autocomplete, refactoring, diagnostics, linting UI
-- Debugger, test runner UI, task runner
+- Refactoring (autocomplete, diagnostics and lint messages are in, as editor assists, §9.1)
+- Debugger, test runner UI, task runner (inline runtime logs show values; they don't debug)
 - Merges, PRs, hosting integrations (commit, branch switch/create, fetch, pull/push and stash are in, via the status-bar git popover)
 - Project-wide indexing
 - Cloud sync, accounts, telemetry by default

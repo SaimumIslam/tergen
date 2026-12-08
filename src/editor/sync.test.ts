@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const disk = new Map<string, string>();
 
 vi.mock("../ipc", () => ({
+  inTauri: false,
+  call: () => Promise.reject(new Error("no backend")),
   isIpcError: (e: unknown) => typeof e === "object" && e !== null && "code" in e,
   errorMessage: (e: unknown) => String(e),
   ipc: {

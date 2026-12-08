@@ -5,6 +5,7 @@ export type SettingsSection =
   | "common"
   | "appearance"
   | "editor"
+  | "assists"
   | "terminal"
   | "agents"
   | "profiles"

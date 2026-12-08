@@ -1,0 +1,23 @@
+/** Settings keys that change which assists a tab gets (kept apart so tabs.ts stays light). */
+export const ASSIST_KEYS = [
+  "editor.autoRenameTag",
+  "editor.autocomplete",
+  "editor.pathCompletion",
+  "todo.enabled",
+  "todo.tags",
+  "git.blame.inline",
+  "git.gutter",
+  "editor.inlineDiagnostics",
+  "lint.onSave",
+  "spell.enabled",
+  "spell.scope",
+  "editor.importCost",
+  "importCost.thresholds",
+  "lsp.enabled",
+  "runtimeLogs.enabled",
+  "editor.mergeConflicts",
+  "editor.overviewRuler",
+  "editor.stickyScroll",
+  "editor.colorHighlight",
+  "editor.indentRainbow",
+] as const;

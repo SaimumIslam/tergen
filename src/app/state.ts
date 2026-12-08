@@ -4,7 +4,14 @@ import { detectPlatform } from "../commands/keys";
 
 export const platform = detectPlatform();
 
-export type SidebarTab = "files" | "search" | "changes" | "history" | "containers" | "agents";
+export type SidebarTab =
+  | "files"
+  | "search"
+  | "changes"
+  | "todos"
+  | "history"
+  | "containers"
+  | "agents";
 
 export const [sidebarVisible, setSidebarVisible] = createSignal(true);
 export const [terminalVisible, setTerminalVisible] = createSignal(true);

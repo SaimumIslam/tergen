@@ -485,7 +485,7 @@ export type ClipboardPaste =
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+export async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<T>(cmd, args);
 }
@@ -771,4 +771,6 @@ export const EVENTS = {
   keybindingsChanged: "keybindings://changed",
   sessionExit: "session://exit",
   fsChanged: "fs://changed",
+  lspDiagnostics: "lsp://diagnostics",
+  runtimeLog: "runtime://log",
 } as const;

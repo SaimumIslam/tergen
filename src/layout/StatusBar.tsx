@@ -1,6 +1,8 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from "solid-js";
 import { keybindingProblems, registry } from "../app/commands";
 import { layoutView, setLayoutView } from "../app/state";
+import { lspServers, stopLspServer } from "../editor/lspStatus";
+import { problemCount } from "../editor/problems";
 import { activeTab, cursorInfo } from "../editor/tabs";
 import { GitStatusItem } from "../git/GitPopover";
 import { reviewSession } from "../git/review";
@@ -17,6 +19,7 @@ import {
   restartServer,
   sessionName,
 } from "../terminal/sessions";
+import { showMenuAt } from "./Menu";
 import { createPopover } from "./popover";
 
 const EOL_LABEL = { lf: "LF", crlf: "CRLF", mixed: "Mixed EOL", none: "LF" } as const;
@@ -246,9 +249,49 @@ export function StatusBar(props: { version: string }) {
         </Show>
       </div>
       <div class="status-right">
+        <Show when={lspServers().length > 0}>
+          <button
+            type="button"
+            class="status-item muted"
+            title={`Language servers running: ${lspServers()
+              .map((s) => `${s.command} (${s.openFiles} open)`)
+              .join(", ")}. Click to stop.`}
+            onClick={(e) =>
+              showMenuAt(e.currentTarget, [
+                ...lspServers().map((s) => ({
+                  label: `Stop ${s.command}`,
+                  run: () => void stopLspServer(s.group),
+                })),
+                { separator: true as const },
+                { label: "Stop All Language Servers", run: () => void stopLspServer() },
+              ])
+            }
+          >
+            {lspServers().length === 1
+              ? lspServers()[0]?.command
+              : `${lspServers().length} servers`}
+          </button>
+        </Show>
         <Show when={textTab()}>
           {(t) => (
             <>
+              <Show when={problemCount(t().id)}>
+                {(p) => (
+                  <button
+                    type="button"
+                    class="status-item problems"
+                    title="Problems in this file · F8 next · click to list"
+                    onClick={() => registry.execute("editor.showProblems")}
+                  >
+                    <Show when={p().errors > 0}>
+                      <span class="problem-errors">⊗ {p().errors}</span>
+                    </Show>
+                    <Show when={p().warnings > 0}>
+                      <span class="problem-warnings">⚠ {p().warnings}</span>
+                    </Show>
+                  </button>
+                )}
+              </Show>
               <Show when={cursorInfo()}>
                 {(c) => (
                   <button

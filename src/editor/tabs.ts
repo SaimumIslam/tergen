@@ -19,8 +19,17 @@ import {
 import { ask } from "../layout/Confirm";
 import { settings, snapshot } from "../settings/store";
 import { defaultMode, imageType, showsSource, viewerFor } from "../viewers/kinds";
+import { ASSIST_KEYS } from "./assists/keys";
+import {
+  applyIndent,
+  type EditorConfigProps,
+  newFileEnding,
+  resolveEditorConfig,
+  saveFixes,
+} from "./editorconfig";
 import { detectIndent, type Indent } from "./indent";
 import { type LanguageInfo, languageFor } from "./languages";
+import { dropProblemCount } from "./problems";
 
 /**
  * CodeMirror is loaded on first use (when a project's editor mounts), so it
@@ -72,6 +81,8 @@ export interface Tab {
   highlight: boolean;
   indent: Indent;
   language: string | null;
+  /** Language id ("typescript"), for the editor assists. */
+  langId: string | null;
   dirty: boolean;
   pinned: boolean;
   /** The file is gone from disk; the tab keeps the last contents (design 5b). */
@@ -223,11 +234,18 @@ export function editorView(): EditorView | null {
   return view;
 }
 
+/** `.editorconfig` properties per tab (feature 15), read when the file loads. */
+const editorConfigs = new Map<string, EditorConfigProps | null>();
+
+/** Tab width: `.editorconfig`'s, else the setting. */
+const tabSizeOf = (id: string): number =>
+  editorConfigs.get(id)?.tabWidth ?? settings()["editor.tabSize"];
+
 function settingsEffects(tab: Tab): StateEffect<unknown>[] {
   const s = settings();
   return [
     E().compartments.lineNumbers.reconfigure(E().lineNumbersExtension(s["editor.lineNumbers"])),
-    E().compartments.indent.reconfigure(E().indentExtension(tab.indent, s["editor.tabSize"])),
+    E().compartments.indent.reconfigure(E().indentExtension(tab.indent, tabSizeOf(tab.id))),
   ];
 }
 
@@ -292,6 +310,7 @@ function newTab(source: FileSource, path: string, kind: TabKind = "loading"): Ta
     highlight: true,
     indent: { tabs: !s["editor.insertSpaces"], size: s["editor.tabSize"] },
     language: null,
+    langId: null,
     dirty: false,
     pinned: false,
     deleted: false,
@@ -328,6 +347,11 @@ async function loadNow(id: string): Promise<void> {
   update(id, (t) => {
     t.kind = "loading";
   });
+  // Read in parallel with the file, so opening isn't slower.
+  const ecPromise =
+    tab.source === "project" && settings()["editor.editorConfig"]
+      ? resolveEditorConfig(tab.path)
+      : Promise.resolve(null);
   let content: Awaited<ReturnType<typeof ipc.readText>>;
   try {
     content = await ipc.readText(tab.source, tab.path);
@@ -349,7 +373,11 @@ async function loadNow(id: string): Promise<void> {
 
   const s = settings();
   const fallback = { tabs: !s["editor.insertSpaces"], size: s["editor.tabSize"] };
-  const indent = content.highlight ? detectIndent(content.content, fallback) : fallback;
+  const detected = content.highlight ? detectIndent(content.content, fallback) : fallback;
+  const ec = await ecPromise;
+  if (!find(id)) return;
+  editorConfigs.set(id, ec);
+  const { indent, tabSize } = applyIndent(ec, detected, s["editor.tabSize"]);
   const firstLine = content.content.slice(0, 200).split("\n", 1)[0] ?? "";
   const lang = content.highlight ? languageFor(tab.path, firstLine) : null;
   const readOnly = content.readOnly !== null;
@@ -360,7 +388,7 @@ async function loadNow(id: string): Promise<void> {
     doc: content.content,
     extensions: eng.editorExtensions({
       indent,
-      tabSize: s["editor.tabSize"],
+      tabSize,
       lineNumbers: s["editor.lineNumbers"],
       readOnly,
       highlight: content.highlight,
@@ -372,18 +400,21 @@ async function loadNow(id: string): Promise<void> {
   update(id, (t) => {
     t.kind = "text";
     t.size = content.size;
-    t.lineEnding = content.lineEnding;
+    t.lineEnding =
+      content.lineEnding === "none" ? (newFileEnding(ec) ?? "none") : content.lineEnding;
     t.bom = content.bom;
     t.encoding = content.encoding;
     t.readOnly = content.readOnly;
     t.highlight = content.highlight;
     t.indent = indent;
     t.language = lang?.name ?? null;
+    t.langId = lang?.id ?? null;
     t.dirty = false;
     t.rev++;
   });
   if (activeTabId() === id) showInView(id);
   if (lang) void loadLanguage(id, lang);
+  void refreshAssists(id);
   // A watcher update arrived while reading: check again.
   if (resync.delete(id)) void syncTab(id);
 }
@@ -398,6 +429,48 @@ async function loadLanguage(id: string, lang: LanguageInfo) {
     console.warn(`could not load ${lang.name} grammar`, e);
   }
 }
+
+// ---------- editor assists (docs/editor-plan.md) ----------
+
+/** Bumped per tab so a slow load can't overwrite a newer one. */
+const assistGen = new Map<string, number>();
+
+/** (Re)build a text tab's assists from its file and the settings. */
+async function refreshAssists(id: string): Promise<void> {
+  const tab = find(id);
+  if (tab?.kind !== "text" || !tab.highlight) return;
+  const gen = (assistGen.get(id) ?? 0) + 1;
+  assistGen.set(id, gen);
+  try {
+    const { assistsFor } = await import("./assists");
+    const ext = await assistsFor({
+      tabId: id,
+      source: tab.source,
+      path: tab.path,
+      langId: tab.langId,
+      langName: tab.language,
+      readOnly: !!tab.readOnly,
+      settings: settings(),
+    });
+    if (assistGen.get(id) !== gen || find(id)?.kind !== "text") return;
+    applyEffects(id, [E().compartments.assists.reconfigure(ext)]);
+  } catch (e) {
+    console.warn("editor assists failed to load", e);
+  }
+}
+
+// Turning an assist on or off applies to every open file.
+createRoot(() =>
+  createEffect(
+    on(
+      () => ASSIST_KEYS.map((k) => JSON.stringify(settings()[k])).join("|"),
+      () => {
+        for (const t of store.tabs) if (t.kind === "text") void refreshAssists(t.id);
+      },
+      { defer: true },
+    ),
+  ),
+);
 
 export interface OpenOptions {
   source?: FileSource;
@@ -523,8 +596,13 @@ function dropTab(id: string) {
   }
   states.delete(id);
   savedDocs.delete(id);
+  editorConfigs.delete(id);
   scrolls.delete(id);
   conflicts.delete(id);
+  assistGen.delete(id);
+  dropProblemCount(id);
+  const closing = list[idx];
+  if (closing) for (const fn of closedListeners) fn(closing);
   const wasActive = activeTabId() === id;
   setStore("tabs", (l) => l.filter((t) => t.id !== id));
   if (wasActive) {
@@ -594,6 +672,14 @@ export function togglePin(id: string): void {
 const saving = new Map<string, Promise<boolean>>();
 const savedListeners = new Set<(path: string) => void>();
 
+const closedListeners = new Set<(tab: Tab) => void>();
+
+/** Called with each tab as it closes (language servers close the document). */
+export function onTabClosed(fn: (tab: Tab) => void): () => void {
+  closedListeners.add(fn);
+  return () => closedListeners.delete(fn);
+}
+
 /**
  * Called after tergen saves a project file. The watcher drops our own saves,
  * so anything that tracks file contents (git status) listens here.
@@ -613,12 +699,21 @@ export function saveTab(id: string): Promise<boolean> {
 
 async function doSave(id: string): Promise<boolean> {
   const tab = find(id);
-  const state = stateOf(id);
-  if (!tab || !state || tab.kind !== "text") return false;
+  if (!tab || !stateOf(id) || tab.kind !== "text") return false;
   if (tab.readOnly) {
     showToast(tab.readOnly, "warn");
     return false;
   }
+  if (settings()["editor.formatOnSave"] && tab.source === "project" && tab.langId)
+    await formatTab(id, { quiet: true });
+  const ec = editorConfigs.get(id);
+  if (ec) {
+    const st = stateOf(id);
+    const changes = st ? saveFixes(st.doc.toString(), ec) : [];
+    if (changes.length) applyChanges(id, changes, "input.editorconfig");
+  }
+  const state = stateOf(id);
+  if (!state) return false;
   const doc = state.doc;
   const content = doc.toString();
   // A file without line breaks gets LF once it has some.
@@ -881,9 +976,11 @@ export function renamePath(from: string, to: string): void {
       if (lang && lang.name !== t.language && t.kind === "text" && t.highlight) {
         update(t.id, (x) => {
           x.language = lang.name;
+          x.langId = lang.id;
         });
         void loadLanguage(t.id, lang);
       }
+      if (t.kind === "text") void refreshAssists(t.id);
     }
   }
 }
@@ -907,9 +1004,11 @@ export function setTabLanguage(id: string, lang: LanguageInfo | null): void {
   if (find(id)?.kind !== "text") return;
   update(id, (x) => {
     x.language = lang?.name ?? null;
+    x.langId = lang?.id ?? null;
   });
   if (lang) void loadLanguage(id, lang);
   else applyEffects(id, [E().compartments.language.reconfigure([])]);
+  void refreshAssists(id);
 }
 
 // ---------- navigation ----------
@@ -1103,16 +1202,14 @@ export function revealLine(id: string, line: number): void {
   });
 }
 
-/** Replace a text tab's whole document as one undoable edit (JSON Format…). */
-export function replaceText(id: string, text: string, userEvent = "input.format"): boolean {
-  const t = find(id);
+/** Apply edits to a tab, visible or in the background, as one undo step. */
+function applyChanges(
+  id: string,
+  changes: { from: number; to: number; insert: string }[],
+  userEvent: string,
+) {
   const state = stateOf(id);
-  if (!t || !state || t.kind !== "text" || t.readOnly) return false;
-  const a = state.doc.toString();
-  if (a === text) return true;
-  const changes = E()
-    .diff(a, text, { scanLimit: 5000, timeout: 300 })
-    .map((c) => ({ from: c.fromA, to: c.toA, insert: text.slice(c.fromB, c.toB) }));
+  if (!state) return;
   const spec = { changes, userEvent };
   if (id === viewTab && view) view.dispatch(spec);
   else {
@@ -1123,7 +1220,74 @@ export function replaceText(id: string, text: string, userEvent = "input.format"
       x.rev++;
     });
   }
+}
+
+/** Replace a text tab's whole document as one undoable edit (JSON Format…). */
+export function replaceText(id: string, text: string, userEvent = "input.format"): boolean {
+  const t = find(id);
+  const state = stateOf(id);
+  if (!t || !state || t.kind !== "text" || t.readOnly) return false;
+  const a = state.doc.toString();
+  if (a === text) return true;
+  const changes = E()
+    .diff(a, text, { scanLimit: 5000, timeout: 300 })
+    .map((c) => ({ from: c.fromA, to: c.toA, insert: text.slice(c.fromB, c.toB) }));
+  applyChanges(id, changes, userEvent);
   return true;
+}
+
+/** The formatter may change indentation: guess it again so typing matches. */
+function redetectIndent(id: string, text: string) {
+  const t = find(id);
+  if (!t?.highlight) return;
+  const s = settings();
+  const detected = detectIndent(text, {
+    tabs: !s["editor.insertSpaces"],
+    size: s["editor.tabSize"],
+  });
+  const { indent } = applyIndent(editorConfigs.get(id) ?? null, detected, s["editor.tabSize"]);
+  if (indent.tabs === t.indent.tabs && indent.size === t.indent.size) return;
+  update(id, (x) => {
+    x.indent = indent;
+  });
+  applyEffects(id, [
+    E().compartments.indent.reconfigure(E().indentExtension(indent, tabSizeOf(id))),
+  ]);
+}
+
+/**
+ * Format a tab with the project's formatter (editor-plan.md feature 7),
+ * applied as a minimal diff: one undo step, cursors stay put. `quiet` (format
+ * on save) says nothing when no formatter is installed or it rejects the file.
+ */
+export async function formatTab(id: string, opts: { quiet?: boolean } = {}): Promise<boolean> {
+  const t = find(id);
+  const state = stateOf(id);
+  if (!t || !state || t.kind !== "text" || t.readOnly || t.source !== "project") return false;
+  const before = state.doc;
+  try {
+    const { assistsIpc } = await import("../ipc/assists");
+    const r = await assistsIpc.formatText(
+      t.path,
+      t.langId ?? "",
+      t.language ?? "this file",
+      before.toString(),
+    );
+    if (r.kind === "missing") {
+      if (!opts.quiet) showToast(r.hint, "info", 6000);
+      return false;
+    }
+    // Typed while formatting: the result is for older text.
+    if (!stateOf(id)?.doc.eq(before)) return false;
+    if (!replaceText(id, r.text, "input.format")) return false;
+    redetectIndent(id, r.text);
+    return true;
+  } catch (e) {
+    // Format on save: a file the formatter rejects (half-typed code) still saves, quietly.
+    if (opts.quiet) console.warn("format on save", e);
+    else showToast(errorMessage(e), "error", 8000);
+    return false;
+  }
 }
 
 /** A text tab's current contents. */

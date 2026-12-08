@@ -53,6 +53,11 @@ const ROWS: Row[] = [
   ["editor.togglePreview", "cmd+shift+v", "ctrl+shift+v", "editor"],
   ["editor.navigateBack", "ctrl+-", "alt+left", "editor"],
   ["editor.navigateForward", "ctrl+shift+-", "alt+right", "editor"],
+  ["editor.formatDocument", "shift+alt+f", "shift+alt+f", "editor"],
+  ["editor.nextProblem", "f8", "f8", "editor"],
+  ["editor.previousProblem", "shift+f8", "shift+f8", "editor"],
+  ["editor.goToDefinition", "f12", "f12", "editor"],
+  ["editor.findReferences", "shift+f12", "shift+f12", "editor"],
   ["agent.sendSelection", "cmd+enter", "ctrl+enter", "editor"],
   ["agent.sendPath", "cmd+shift+enter", "ctrl+shift+enter", "editor"],
   // Explorer

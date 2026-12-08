@@ -1,4 +1,5 @@
 mod agents;
+mod assists;
 mod baselines;
 mod commands;
 mod commit;
@@ -6,8 +7,11 @@ mod docker;
 mod error;
 mod file_watch;
 mod git;
+mod local_history;
 mod logger;
+mod lsp;
 mod project;
+mod runtime_logs;
 mod sessions;
 mod settings_watch;
 mod state;
@@ -59,6 +63,10 @@ pub fn run() {
                     data_dir.join("history"),
                 )),
                 drafts: Default::default(),
+                local_history: Arc::new(tergen_core::local_history::LocalHistory::new(
+                    data_dir.join("local-history"),
+                )),
+                lsp: lsp::manager(app.handle()),
             });
             if let Err(e) = settings_watch::spawn(app.handle().clone(), settings_path) {
                 log::error!("settings watcher failed to start: {e}");
@@ -164,6 +172,27 @@ pub fn run() {
             git::worktree_bring,
             git::worktree_remove,
             git::worktree_reveal,
+            assists::todo_scan,
+            local_history::local_history_list,
+            local_history::local_history_read,
+            local_history::editorconfig_resolve,
+            assists::git_blame,
+            assists::git_index_text,
+            assists::lint_file,
+            assists::format_text,
+            assists::import_cost,
+            assists::spell_check,
+            assists::spell_add_word,
+            lsp::lsp_open,
+            lsp::lsp_change,
+            lsp::lsp_saved,
+            lsp::lsp_close,
+            lsp::lsp_completion,
+            lsp::lsp_hover,
+            lsp::lsp_definition,
+            lsp::lsp_references,
+            lsp::lsp_status,
+            lsp::lsp_stop,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build tergen");

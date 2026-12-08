@@ -93,6 +93,7 @@ pub async fn project_open(
         let (app, root, index) = (app.clone(), root.clone(), index.clone());
         blocking(move || Ok(crate::file_watch::start(app, root, index))).await?
     };
+    crate::local_history::prune(&app, root.clone());
     let watching = watcher.is_some();
     *state.project.lock().unwrap() = Some(Project { root: root.clone(), index, _watcher: watcher });
     log::info!("project opened: {} (watching: {watching})", root.display());
@@ -115,8 +116,18 @@ fn simplify(p: PathBuf) -> PathBuf {
 
 #[tauri::command]
 pub fn project_close(state: State<'_, AppState>) {
-    *state.project.lock().unwrap() = None;
+    let closed = state.project.lock().unwrap().take().map(|p| p.root.clone());
     crate::baselines::clear(&state);
+    // Language servers belong to the project: stop its servers (only its own:
+    // the next project may already be starting some) off the UI thread.
+    let Some(root) = closed else { return };
+    let lsp = state.lsp.clone();
+    let processes = state.processes.clone();
+    std::thread::spawn(move || {
+        for pid in lsp.stop(None, Some(&root)) {
+            processes.forget(pid);
+        }
+    });
 }
 
 /// Folder given on the command line (`tergen .`), if any.
@@ -333,7 +344,19 @@ pub async fn fs_read_text(
     if matches!(source, FileSource::Config) {
         state.settings.lock().unwrap().ensure_file()?;
     }
-    blocking(move || Ok(workspace::read_text(&root, &path)?)).await
+    // Local history: the text as opened, so the first outside write has a "before".
+    let record = match source {
+        FileSource::Project => crate::local_history::recorder(&state),
+        FileSource::Config => None,
+    };
+    blocking(move || {
+        let content = workspace::read_text(&root, &path)?;
+        if let (Some(record), FileContent::Text { content: text, .. }) = (record, &content) {
+            record(&root, &path, text, tergen_core::local_history::Source::Open);
+        }
+        Ok(content)
+    })
+    .await
 }
 
 /// Raw bytes of a project file for the image viewer, sent as a binary IPC
@@ -366,6 +389,7 @@ pub async fn fs_write_text(request: WriteRequest, state: State<'_, AppState>) ->
         FileSource::Config => None,
     };
     let own = state.self_writes.clone();
+    let record = index.as_ref().and_then(|_| crate::local_history::recorder(&state));
     blocking(move || {
         let bytes = workspace::encode_text(&request.content, request.line_ending, request.bom);
         // Recorded first, so the watcher's echo of this save is recognised.
@@ -375,6 +399,14 @@ pub async fn fs_write_text(request: WriteRequest, state: State<'_, AppState>) ->
         // Saving can re-create a file deleted on disk.
         if let Some(index) = index {
             with_index(&index, |i| i.insert(&request.path));
+        }
+        if let Some(record) = record {
+            record(
+                &root,
+                &request.path,
+                &request.content,
+                tergen_core::local_history::Source::Save,
+            );
         }
         Ok(())
     })

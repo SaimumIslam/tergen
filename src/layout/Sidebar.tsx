@@ -1,5 +1,5 @@
 /** VS Code-style sidebar: activity bar (views) + the active view's panel. */
-import { For, type JSX, Match, Show, Switch } from "solid-js";
+import { For, type JSX, lazy, Match, Show, Switch } from "solid-js";
 import { AgentsView } from "../agents/AgentsView";
 import { HistoryPanel } from "../agents/HistoryPanel";
 import { keymap } from "../app/commands";
@@ -25,6 +25,10 @@ import {
   searching,
 } from "../search/store";
 import { showSettings } from "../settings/screen";
+import { settings } from "../settings/store";
+
+/** Loads when the Todos view first opens. */
+const TodosView = lazy(() => import("../todos/TodosView").then((m) => ({ default: m.TodosView })));
 
 const svg = (children: () => JSX.Element) => () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -53,6 +57,12 @@ const ICONS: Record<SidebarTab, () => JSX.Element> = {
       <circle cx="18" cy="8.5" r="2.2" />
       <path d="M6 7.7v8.6" />
       <path d="M18 10.7c0 4-6 3.5-11 6" />
+    </>
+  )),
+  todos: svg(() => (
+    <>
+      <path d="M4 6.5l1.6 1.6L8.5 5.2M4 12.5l1.6 1.6 2.9-2.9M4 18.5l1.6 1.6 2.9-2.9" />
+      <path d="M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5" />
     </>
   )),
   containers: svg(() => (
@@ -86,6 +96,7 @@ const VIEWS: { id: SidebarTab; label: string; title: string; command?: string }[
   { id: "files", label: "Explorer", title: "EXPLORER", command: "focus.explorer" },
   { id: "search", label: "Search", title: "SEARCH", command: "search.findInFiles" },
   { id: "changes", label: "Source Control", title: "SOURCE CONTROL", command: "git.openChanges" },
+  { id: "todos", label: "Todos", title: "TODOS", command: "todos.show" },
   { id: "history", label: "History", title: "HISTORY" },
   { id: "containers", label: "Containers", title: "CONTAINERS" },
   { id: "agents", label: "Agents", title: "AGENTS" },
@@ -112,7 +123,7 @@ export function ActivityBar() {
   };
   return (
     <nav class="activity-bar" aria-label="Views">
-      <For each={VIEWS}>
+      <For each={VIEWS.filter((v) => v.id !== "todos" || settings()["todo.enabled"])}>
         {(v) => (
           <button
             type="button"
@@ -194,7 +205,9 @@ export function Sidebar() {
   const view = () => VIEWS.find((v) => v.id === sidebarTab()) ?? VIEWS[0];
   return (
     <aside class="sidebar">
-      <Show when={sidebarTab() !== "files" && sidebarTab() !== "search"}>
+      <Show
+        when={sidebarTab() !== "files" && sidebarTab() !== "search" && sidebarTab() !== "todos"}
+      >
         <div class="view-title">{view()?.title}</div>
       </Show>
       <Switch>
@@ -206,6 +219,9 @@ export function Sidebar() {
         </Match>
         <Match when={sidebarTab() === "changes"}>
           <ChangesPanel />
+        </Match>
+        <Match when={sidebarTab() === "todos"}>
+          <TodosView />
         </Match>
         <Match when={sidebarTab() === "history"}>
           <HistoryPanel />

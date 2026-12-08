@@ -81,6 +81,17 @@ export function sendLines(
   return send(`${ref} `, ref, target);
 }
 
+/** `path:12 error: message ` — a problem from the editor's lint layer. */
+export function sendProblem(
+  rel: string,
+  line: number,
+  message: string,
+  target: Session | undefined = sendTarget(),
+): boolean {
+  const ref = reference(pathFor(rel, target), line, line);
+  return send(`${ref} ${message.replace(/\s+/g, " ").trim()} `, `${ref} problem`, target);
+}
+
 export async function sendContents(
   rel: string,
   target: Session | undefined = sendTarget(),

@@ -9,6 +9,8 @@ import type { Align, Block, Inline, MarkdownDoc } from "./markdown";
 export interface RenderContext {
   /** Image src (as written) → displayable URL, or null to show a placeholder. */
   image: (src: string) => Promise<string | null>;
+  /** ```mermaid source → SVG markup (feature 16); absent when turned off. */
+  diagram?: (code: string) => Promise<string>;
 }
 
 const h = <K extends keyof HTMLElementTagNameMap>(
@@ -295,7 +297,7 @@ const LANG_EXT: Record<string, string> = {
   markdown: "md",
 };
 
-function codeBlock(b: Extract<Block, { t: "code" }>): HTMLElement {
+function codeBlock(b: Extract<Block, { t: "code" }>, ctx: RenderContext): HTMLElement {
   const wrap = h("div", "md-pre");
   const head = h("div", "md-pre-head");
   head.appendChild(h("span", "md-pre-lang", b.lang || "text"));
@@ -307,6 +309,26 @@ function codeBlock(b: Extract<Block, { t: "code" }>): HTMLElement {
   const code = h("code", undefined, b.code);
   pre.appendChild(code);
   wrap.append(head, pre);
+  if (ctx.diagram && b.lang.toLowerCase() === "mermaid" && b.code.trim()) {
+    // Source stays (hidden) for Copy and as the fallback on errors.
+    wrap.classList.add("md-mermaid");
+    const fig = h("div", "md-mermaid-svg", "Drawing diagram…");
+    wrap.insertBefore(fig, pre);
+    pre.hidden = true;
+    ctx.diagram(b.code).then(
+      (svg) => {
+        // Re-rendered meanwhile: this block is gone.
+        if (!wrap.isConnected) return;
+        fig.innerHTML = svg;
+      },
+      (e: unknown) => {
+        fig.className = "md-mermaid-error";
+        fig.textContent = `Mermaid: ${e instanceof Error ? e.message : String(e)}`;
+        pre.hidden = false;
+      },
+    );
+    return wrap;
+  }
   const ext = LANG_EXT[b.lang.toLowerCase()];
   if (ext && b.code.length < 200_000) {
     void parserFor(`x.${ext}`).then((p) => {
@@ -344,7 +366,7 @@ function block(b: Block, ctx: RenderContext): HTMLElement {
       inlines(el, b.c, ctx);
       break;
     case "code":
-      el = codeBlock(b);
+      el = codeBlock(b, ctx);
       break;
     case "quote":
       el = h("blockquote");

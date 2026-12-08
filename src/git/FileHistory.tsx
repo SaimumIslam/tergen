@@ -8,8 +8,12 @@ import { errorMessage, type FileCommit, ipc } from "../ipc";
 import { relativeTime } from "../project/format";
 
 const [historyPath, setHistoryPath] = createSignal<string | null>(null);
+/** Commit to select once the log loads (inline blame's "Open Commit"). */
+let selectHash: string | null = null;
 
-export function openFileHistory(path: string): void {
+export function openFileHistory(path: string, hash?: string): void {
+  selectHash = hash ?? null;
+  setHistoryPath(null);
   setHistoryPath(path);
 }
 
@@ -32,6 +36,14 @@ function HistoryDialog(props: { path: string }) {
     return Array.isArray(l) ? l : [];
   };
   const [index, setIndex] = createSignal(0);
+  createEffect(
+    on(commits, (list) => {
+      if (!selectHash || !list.length) return;
+      const i = list.findIndex((c) => c.hash.startsWith(selectHash ?? ""));
+      selectHash = null;
+      if (i >= 0) setIndex(i);
+    }),
+  );
   const current = () => commits()[index()];
   const [diff] = createResource(
     () => current(),

@@ -7298,3 +7298,72 @@ body.resizing-rows .terminal-host {
   align-items: center;
   gap: 8px;
 }
+
+/* ---------- editor assists (docs/editor-plan.md) ---------- */
+
+.status-item.problems {
+  display: inline-flex;
+  gap: 8px;
+}
+.problem-errors {
+  color: var(--ui-accent-danger);
+}
+.problem-warnings {
+  color: var(--ui-accent-attention);
+}
+
+.todos-filter {
+  padding: 0 10px 6px;
+}
+.todos-tag {
+  cursor: pointer;
+  gap: 6px;
+  justify-content: flex-start;
+}
+.todos-tag .muted {
+  margin-left: auto;
+}
+.todo-tag {
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--ui-accent-attention);
+}
+.todo-tag-fixme,
+.todo-tag-bug {
+  color: var(--ui-accent-danger);
+}
+.todo-tag-note {
+  color: var(--ui-accent-focus);
+}
+.mini-button.on {
+  color: var(--ui-accent-focus);
+}
+
+/* Local History (editor-plan.md feature 11) */
+.local-history-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+/* Mermaid diagrams in the Markdown viewer (editor-plan.md feature 16) */
+.md-mermaid-svg {
+  padding: 12px;
+  overflow-x: auto;
+  text-align: center;
+  color: var(--ui-text-subtle);
+  font-size: 12px;
+}
+
+.md-mermaid-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.md-mermaid-error {
+  padding: 8px 12px 0;
+  color: var(--ui-accent-danger);
+  font-size: 12px;
+  white-space: pre-wrap;
+}

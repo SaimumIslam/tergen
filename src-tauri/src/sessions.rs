@@ -120,6 +120,7 @@ pub async fn session_spawn(
 
     let profile = request.profile.filter(|p| p != profiles::SHELL_ID);
     let is_profile = profile.is_some();
+    let runtime_logs = settings.runtime_logs_enabled && !is_profile;
     let (program, args, cwd, command) = match profile {
         None => {
             let program = shell_env::default_shell(settings.terminal_shell.as_deref());
@@ -153,6 +154,14 @@ pub async fn session_spawn(
         }
     };
     let id = state.next_session_id.fetch_add(1, Ordering::Relaxed) + 1;
+    // Plain shells only: never agents (editor-plan.md feature 10).
+    if runtime_logs {
+        let existing = env.iter().find(|(k, _)| k == "NODE_OPTIONS").map(|(_, v)| v.clone());
+        for (k, v) in crate::runtime_logs::session_env(&app, id, existing.as_deref()) {
+            env.retain(|(ek, _)| ek != &k);
+            env.push((k, v));
+        }
+    }
 
     let spec =
         SpawnSpec { program, args, cwd: cwd.clone(), env, cols: request.cols, rows: request.rows };
@@ -169,9 +178,14 @@ pub async fn session_spawn(
                 state.sessions.lock().unwrap().remove(&id);
                 state.agents.lock().unwrap().remove(&id);
             }
+            crate::runtime_logs::session_ended(id);
             let _ = exit_app.emit(EXIT_EVENT, ExitEvent { id, info });
         },
-    )?;
+    )
+    .inspect_err(|_| {
+        // The exit callback never runs: drop the runtime-logs socket here.
+        crate::runtime_logs::session_ended(id);
+    })?;
     let pid = session.pid();
     state.sessions.lock().unwrap().insert(id, session);
     state.agents.lock().unwrap().insert(id, AgentSlot::new(&command, cwd.clone(), is_profile));
@@ -266,6 +280,7 @@ pub async fn session_ports(app: AppHandle, ids: Vec<u32>) -> Vec<SessionPorts> {
 #[tauri::command]
 pub async fn session_close(app: AppHandle, id: u32) -> IpcResult<()> {
     app.state::<AppState>().agents.lock().unwrap().remove(&id);
+    crate::runtime_logs::session_ended(id);
     let Some(session) = app.state::<AppState>().sessions.lock().unwrap().remove(&id) else {
         return Ok(()); // already exited
     };

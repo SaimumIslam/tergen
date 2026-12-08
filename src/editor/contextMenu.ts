@@ -7,9 +7,11 @@ import { keymap, registry } from "../app/commands";
 import { platform, showToast } from "../app/state";
 import { openInTerminal } from "../explorer/fileOps";
 import { openFileHistory } from "../git/FileHistory";
+import { openLocalHistory } from "../git/localHistoryOpen";
 import { gitState } from "../git/store";
 import { errorMessage, ipc } from "../ipc";
 import { type MenuItem, showMenu } from "../layout/Menu";
+import { settings } from "../settings/store";
 import { revealLabel } from "./format";
 import { activeTab, editorView } from "./tabs";
 
@@ -150,6 +152,8 @@ export function showEditorMenu(e: MouseEvent): void {
         { label: "Copy Permalink to Line", run: () => void copyPermalink(t.path, v) },
         { label: "View File History", run: () => openFileHistory(t.path) },
       );
+    if (settings()["localHistory.enabled"])
+      items.push({ label: "Open Local History", run: () => openLocalHistory(t.path) });
   }
   showMenu(e.clientX, e.clientY, items);
 }
