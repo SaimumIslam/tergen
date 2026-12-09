@@ -103,7 +103,7 @@ is updated by reinstalling the newer package (apt has no feed yet).
 ## Checklist per release
 
 1. Bump the version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json`.
-2. `pnpm check && cargo test --workspace`; CI green, including `perf` and `startup`.
+2. `pnpm check && cargo test --workspace`; run the *CI* workflow by hand; it must be green, including `perf` and `startup`.
 3. Tag and push: `git tag v1.0.0 && git push origin v1.0.0`.
 4. Install each artifact on a clean machine (signed? opens? updater from the previous version?).
 5. Publish the draft release; check that the *Homebrew* workflow passed.
