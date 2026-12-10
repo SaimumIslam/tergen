@@ -999,6 +999,7 @@ pub fn read_for_undo(path: &Path, limit: u64) -> std::io::Result<Option<Vec<u8>>
     Ok(Some(buf))
 }
 
+pub mod blame;
 pub mod remote;
 pub mod snapshot;
 

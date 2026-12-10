@@ -2,6 +2,8 @@ import { createEffect, onCleanup } from "solid-js";
 import { showToast } from "../app/state";
 import { openFile, revealLine, type Tab } from "../editor/tabs";
 import { errorMessage, ipc } from "../ipc";
+import { settings } from "../settings/store";
+import { activeTheme } from "../theme/active";
 import { copyText, isExternal, lineFragment, resolveProjectPath } from "./common";
 import { imageType } from "./kinds";
 import type { MarkdownDoc } from "./markdown";
@@ -34,8 +36,16 @@ export function MarkdownView(props: { tab: Tab; doc: MarkdownDoc }) {
     return p;
   };
 
+  const diagram = (code: string) =>
+    import("./mermaid").then((m) => m.renderMermaid(code, activeTheme().type === "dark"));
+
   createEffect(() => {
-    const frag = renderMarkdown(props.doc, { image: loadImage });
+    // Re-render on theme change, so diagrams match it.
+    const mermaid = settings()["markdown.mermaid"] && activeTheme().type;
+    const frag = renderMarkdown(props.doc, {
+      image: loadImage,
+      diagram: mermaid ? diagram : undefined,
+    });
     const top = root.scrollTop;
     root.replaceChildren(frag);
     root.scrollTop = top;

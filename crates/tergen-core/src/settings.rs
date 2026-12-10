@@ -53,6 +53,38 @@ pub struct Profile {
     pub cwd: Option<String>,
 }
 
+/// When the project's own linter runs on save (editor-plan.md feature 5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum LintOnSave {
+    Off,
+    /// Only when the linter is installed in the project or on the PATH.
+    #[default]
+    Auto,
+}
+
+/// Which text the spell checker reads (editor-plan.md feature 6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum SpellScope {
+    Comments,
+    #[default]
+    CommentsAndStrings,
+    All,
+}
+
+/// A language server to start for a language (editor-plan.md feature 9).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LspServer {
+    pub command: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+}
+
+/// Tags the Todos view finds by default.
+pub const DEFAULT_TODO_TAGS: [&str; 6] = ["TODO", "FIXME", "HACK", "NOTE", "BUG", "XXX"];
+
 /// All user settings. Keys are flat and dotted, as written in `settings.json`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -80,6 +112,96 @@ pub struct Settings {
     /// Max open editor tabs; the oldest clean, unpinned tab closes first. 0 = no limit.
     #[serde(rename = "editor.tabLimit")]
     pub editor_tab_limit: u32,
+    /// Editing an HTML/JSX tag name renames its matching tag.
+    #[serde(rename = "editor.autoRenameTag")]
+    pub editor_auto_rename_tag: bool,
+    /// Suggestions while typing (language keywords, words in the file).
+    #[serde(rename = "editor.autocomplete")]
+    pub editor_autocomplete: bool,
+    /// File and folder names inside import paths and relative strings.
+    #[serde(rename = "editor.pathCompletion")]
+    pub editor_path_completion: bool,
+
+    /// Colour TODO-style tags in comments and offer the Todos view.
+    #[serde(rename = "todo.enabled")]
+    pub todo_enabled: bool,
+    /// Tags the Todos view and highlights look for (letters, digits, `_`).
+    #[serde(rename = "todo.tags")]
+    pub todo_tags: Vec<String>,
+
+    /// Errors and warnings as faded text at the end of their line.
+    #[serde(rename = "editor.inlineDiagnostics")]
+    pub editor_inline_diagnostics: bool,
+    #[serde(rename = "lint.onSave")]
+    pub lint_on_save: LintOnSave,
+    /// Linters that may run on save: eslint, biome, ruff, clippy.
+    #[serde(rename = "lint.tools")]
+    pub lint_tools: Vec<String>,
+
+    #[serde(rename = "spell.enabled")]
+    pub spell_enabled: bool,
+    #[serde(rename = "spell.language")]
+    pub spell_language: String,
+    #[serde(rename = "spell.scope")]
+    pub spell_scope: SpellScope,
+
+    #[serde(rename = "editor.formatOnSave")]
+    pub editor_format_on_save: bool,
+    /// Formatter to use per language id, e.g. `{ "typescript": "biome" }`.
+    #[serde(rename = "format.prefer")]
+    pub format_prefer: BTreeMap<String, String>,
+    #[serde(rename = "format.timeoutMs")]
+    pub format_timeout_ms: u32,
+
+    /// Bundle size of JS/TS imports at the end of the line.
+    #[serde(rename = "editor.importCost")]
+    pub editor_import_cost: bool,
+    /// Gzipped KB at which a size turns yellow, then red.
+    #[serde(rename = "importCost.thresholds")]
+    pub import_cost_thresholds: [u32; 2],
+
+    /// Start installed language servers for open files (off: they use a lot of memory).
+    #[serde(rename = "lsp.enabled")]
+    pub lsp_enabled: bool,
+    /// Add or override servers per language id.
+    #[serde(rename = "lsp.servers")]
+    pub lsp_servers: BTreeMap<String, LspServer>,
+    #[serde(rename = "lsp.idleShutdownMinutes")]
+    pub lsp_idle_shutdown_minutes: u32,
+
+    /// console.log values of Node programs at the line that logged them.
+    #[serde(rename = "runtimeLogs.enabled")]
+    pub runtime_logs_enabled: bool,
+    #[serde(rename = "runtimeLogs.maxPerLine")]
+    pub runtime_logs_max_per_line: u32,
+
+    /// Snapshot files on save, on external writes and on open (Local History).
+    #[serde(rename = "localHistory.enabled")]
+    pub local_history_enabled: bool,
+    /// Days snapshots are kept.
+    #[serde(rename = "localHistory.days")]
+    pub local_history_days: u32,
+    /// Accept Current / Incoming / Both above `<<<<<<<` blocks.
+    #[serde(rename = "editor.mergeConflicts")]
+    pub editor_merge_conflicts: bool,
+    /// Marks on the scrollbar for changes, problems, search hits and the cursor.
+    #[serde(rename = "editor.overviewRuler")]
+    pub editor_overview_ruler: bool,
+    /// Pin the enclosing function or class header at the top while scrolling.
+    #[serde(rename = "editor.stickyScroll")]
+    pub editor_sticky_scroll: bool,
+    /// Read `.editorconfig` for indent, line endings and final newline.
+    #[serde(rename = "editor.editorConfig")]
+    pub editor_editor_config: bool,
+    /// Render ```mermaid blocks in the Markdown viewer.
+    #[serde(rename = "markdown.mermaid")]
+    pub markdown_mermaid: bool,
+    /// A swatch before CSS colours (#hex, rgb(), hsl()).
+    #[serde(rename = "editor.colorHighlight")]
+    pub editor_color_highlight: bool,
+    /// Faint alternating tints for each indent level.
+    #[serde(rename = "editor.indentRainbow")]
+    pub editor_indent_rainbow: bool,
 
     #[serde(rename = "explorer.ignoredFiles")]
     pub explorer_ignored_files: IgnoredFiles,
@@ -136,6 +258,13 @@ pub struct Settings {
     #[serde(rename = "git.worktreeFolder")]
     pub git_worktree_folder: Option<String>,
 
+    /// Author, age and message of the cursor line's last commit, at its end.
+    #[serde(rename = "git.blame.inline")]
+    pub git_blame_inline: bool,
+    /// Stripes beside the line numbers for lines changed since the index.
+    #[serde(rename = "git.gutter")]
+    pub git_gutter: bool,
+
     /// Look for a new release at startup and every few hours (release builds only).
     #[serde(rename = "update.check")]
     pub update_check: bool,
@@ -155,6 +284,36 @@ impl Default for Settings {
             editor_insert_spaces: true,
             editor_line_numbers: true,
             editor_tab_limit: 12,
+            editor_auto_rename_tag: true,
+            editor_autocomplete: true,
+            editor_path_completion: true,
+            todo_enabled: true,
+            todo_tags: DEFAULT_TODO_TAGS.map(String::from).to_vec(),
+            editor_inline_diagnostics: true,
+            lint_on_save: LintOnSave::Auto,
+            lint_tools: ["eslint", "biome", "ruff"].map(String::from).to_vec(),
+            spell_enabled: true,
+            spell_language: "en_US".into(),
+            spell_scope: SpellScope::CommentsAndStrings,
+            editor_format_on_save: false,
+            format_prefer: BTreeMap::new(),
+            format_timeout_ms: 5000,
+            editor_import_cost: true,
+            import_cost_thresholds: [10, 50],
+            lsp_enabled: false,
+            lsp_servers: BTreeMap::new(),
+            lsp_idle_shutdown_minutes: 10,
+            runtime_logs_enabled: false,
+            runtime_logs_max_per_line: 20,
+            local_history_enabled: true,
+            local_history_days: 7,
+            editor_merge_conflicts: true,
+            editor_overview_ruler: true,
+            editor_sticky_scroll: true,
+            editor_editor_config: true,
+            markdown_mermaid: true,
+            editor_color_highlight: true,
+            editor_indent_rainbow: true,
             explorer_ignored_files: IgnoredFiles::Dim,
             sessions_restore: SessionsRestore::Ask,
             terminal_font_family: "Geist Mono".into(),
@@ -185,6 +344,8 @@ impl Default for Settings {
             git_path: None,
             git_commit_agent: None,
             git_worktree_folder: None,
+            git_blame_inline: true,
+            git_gutter: true,
             update_check: true,
         }
     }
@@ -212,6 +373,74 @@ pub const DEFAULT_SETTINGS_FILE: &str = r#"// tergen settings. Changes apply as 
   // Max open editor tabs. The oldest tab without unsaved edits closes first;
   // pinned tabs never close. 0 = no limit.
   "editor.tabLimit": 12,
+  // Editing an HTML/JSX tag name renames its matching tag.
+  "editor.autoRenameTag": true,
+  // Suggestions while typing: language keywords and words in the file.
+  "editor.autocomplete": true,
+  // File and folder names inside import paths and strings like "./".
+  "editor.pathCompletion": true,
+
+  // Colour TODO-style tags in comments and offer the Todos view.
+  "todo.enabled": true,
+  "todo.tags": ["TODO", "FIXME", "HACK", "NOTE", "BUG", "XXX"],
+
+  // Errors and warnings as faded text at the end of their line.
+  "editor.inlineDiagnostics": true,
+  // Run the project's own linter on save: "auto" (when installed) or "off".
+  "lint.onSave": "auto",
+  // Linters that may run: "eslint", "biome", "ruff", "clippy" (slow).
+  "lint.tools": ["eslint", "biome", "ruff"],
+
+  // Spell check comments and strings (Markdown and text: everything).
+  "spell.enabled": true,
+  "spell.language": "en_US",
+  // "comments", "commentsAndStrings" or "all".
+  "spell.scope": "commentsAndStrings",
+
+  // Format with the project's formatter (Prettier, Biome, rustfmt...) on save.
+  "editor.formatOnSave": false,
+  // Formatter per language, e.g. { "typescript": "biome" }.
+  "format.prefer": {},
+  "format.timeoutMs": 5000,
+
+  // Bundle size of JS/TS imports, measured with the project's esbuild.
+  "editor.importCost": true,
+  // Gzipped KB at which the size turns yellow, then red.
+  "importCost.thresholds": [10, 50],
+
+  // Language servers you have installed (typescript-language-server,
+  // rust-analyzer, pyright, gopls, clangd). Off by default: each uses
+  // 200-500 MB of memory.
+  "lsp.enabled": false,
+  // Add or override servers: { "rust": { "command": "rust-analyzer", "args": [] } }
+  "lsp.servers": {},
+  // Stop a server this many minutes after its last file closes.
+  "lsp.idleShutdownMinutes": 10,
+
+  // Show console.log values from Node programs run in plain shell sessions
+  // at the line that logged them. Never applies to agent sessions.
+  "runtimeLogs.enabled": false,
+  "runtimeLogs.maxPerLine": 20,
+
+  // Keep a copy of each file on save, on outside writes (agents, tools) and
+  // on open, for "Local History". Stored in app data, never in the project.
+  "localHistory.enabled": true,
+  // Days copies are kept, 1 to 90.
+  "localHistory.days": 7,
+  // Accept Current / Incoming / Both buttons above merge conflict blocks.
+  "editor.mergeConflicts": true,
+  // Marks on the scrollbar for changes, problems, search hits and the cursor.
+  "editor.overviewRuler": true,
+  // Pin the enclosing function or class header at the top of the editor.
+  "editor.stickyScroll": true,
+  // Use .editorconfig for indentation, line endings, final newline and trailing spaces.
+  "editor.editorConfig": true,
+  // Draw ```mermaid code blocks as diagrams in the Markdown viewer.
+  "markdown.mermaid": true,
+  // A colour swatch before #hex, rgb() and hsl() colours.
+  "editor.colorHighlight": true,
+  // Faint alternating tints for each level of indentation.
+  "editor.indentRainbow": true,
 
   // Files matched by .gitignore in the explorer: "dim" or "hide".
   "explorer.ignoredFiles": "dim",
@@ -256,6 +485,10 @@ pub const DEFAULT_SETTINGS_FILE: &str = r#"// tergen settings. Changes apply as 
   // Where "New Session in Worktree" puts its checkouts. null = a "<repo>.worktrees"
   // folder next to the repository.
   "git.worktreeFolder": null,
+  // Author, age and message of the cursor line's last commit, at the end of the line.
+  "git.blame.inline": true,
+  // Stripes beside the line numbers for lines added, changed or removed.
+  "git.gutter": true,
 
   // Check GitHub Releases for a new tergen version (startup, then every 6 hours).
   // Nothing is downloaded until you choose to. Release builds only.
@@ -326,6 +559,20 @@ fn validate(s: &mut Settings, w: &mut Vec<String>) {
     clamp(&mut s.editor_tab_limit, 0, 100, "editor.tabLimit", w);
     clamp(&mut s.terminal_scrollback, 0, 1_000_000, "terminal.scrollback", w);
     clamp(&mut s.layout_terminal_ratio, 0.15, 0.85, "layout.terminalRatio", w);
+    clamp(&mut s.format_timeout_ms, 500, 60_000, "format.timeoutMs", w);
+    clamp(&mut s.lsp_idle_shutdown_minutes, 1, 1440, "lsp.idleShutdownMinutes", w);
+    clamp(&mut s.runtime_logs_max_per_line, 1, 200, "runtimeLogs.maxPerLine", w);
+    clamp(&mut s.local_history_days, 1, 90, "localHistory.days", w);
+    if s.import_cost_thresholds[0] > s.import_cost_thresholds[1] {
+        s.import_cost_thresholds.swap(0, 1);
+    }
+    let before = s.todo_tags.len();
+    s.todo_tags.retain(|t| !t.is_empty() && t.chars().all(|c| c.is_alphanumeric() || c == '_'));
+    if s.todo_tags.len() != before {
+        w.push(
+            "\"todo.tags\" entries may only use letters, digits and _; others are ignored.".into(),
+        );
+    }
     for p in &s.profiles {
         if p.name.trim().is_empty() || p.command.trim().is_empty() {
             w.push("Each profile needs a non-empty \"name\" and \"command\".".into());

@@ -7,6 +7,8 @@ const disk = new Map<string, string>([
 ]);
 
 vi.mock("../ipc", () => ({
+  inTauri: false,
+  call: () => Promise.reject(new Error("no backend")),
   isIpcError: () => false,
   errorMessage: (e: unknown) => String(e),
   ipc: {

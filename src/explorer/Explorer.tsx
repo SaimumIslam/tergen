@@ -4,12 +4,14 @@ import { platform, setSidebarTab, setTerminalVisible, showToast } from "../app/s
 import { revealLabel } from "../editor/format";
 import { activeTab, openFile, syncAllTabs } from "../editor/tabs";
 import { openFileHistory } from "../git/FileHistory";
+import { openLocalHistory } from "../git/localHistoryOpen";
 import { openItem } from "../git/review";
 import { decorations, findItem, gitState } from "../git/store";
 import { type DirEntry, errorMessage, ipc } from "../ipc";
 import { type MenuItem, showMenu } from "../layout/Menu";
 import { project } from "../project/store";
 import { openSearch } from "../search/store";
+import { settings } from "../settings/store";
 import { startPathDrag } from "../terminal/drop";
 import {
   addToIgnore,
@@ -132,6 +134,8 @@ function entryMenu(entry: DirEntry | null): MenuItem[] {
       );
     if (repo && entry.kind === "file")
       items.push({ label: "View History", run: () => openFileHistory(path) });
+    if (entry.kind === "file" && settings()["localHistory.enabled"])
+      items.push({ label: "Local History", run: () => openLocalHistory(path) });
   }
   if (entry)
     items.push(

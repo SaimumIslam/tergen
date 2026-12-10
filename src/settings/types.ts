@@ -7,6 +7,11 @@ export interface Profile {
   cwd?: string;
 }
 
+export interface LspServer {
+  command: string;
+  args: string[];
+}
+
 export interface Settings {
   theme: string;
   "theme.followSystem": boolean;
@@ -19,6 +24,36 @@ export interface Settings {
   "editor.insertSpaces": boolean;
   "editor.lineNumbers": boolean;
   "editor.tabLimit": number;
+  "editor.autoRenameTag": boolean;
+  "editor.autocomplete": boolean;
+  "editor.pathCompletion": boolean;
+  "todo.enabled": boolean;
+  "todo.tags": string[];
+  "editor.inlineDiagnostics": boolean;
+  "lint.onSave": "off" | "auto";
+  "lint.tools": string[];
+  "spell.enabled": boolean;
+  "spell.language": string;
+  "spell.scope": "comments" | "commentsAndStrings" | "all";
+  "editor.formatOnSave": boolean;
+  "format.prefer": Record<string, string>;
+  "format.timeoutMs": number;
+  "editor.importCost": boolean;
+  "importCost.thresholds": [number, number];
+  "lsp.enabled": boolean;
+  "lsp.servers": Record<string, LspServer>;
+  "lsp.idleShutdownMinutes": number;
+  "runtimeLogs.enabled": boolean;
+  "runtimeLogs.maxPerLine": number;
+  "localHistory.enabled": boolean;
+  "localHistory.days": number;
+  "editor.mergeConflicts": boolean;
+  "editor.overviewRuler": boolean;
+  "editor.stickyScroll": boolean;
+  "editor.editorConfig": boolean;
+  "markdown.mermaid": boolean;
+  "editor.colorHighlight": boolean;
+  "editor.indentRainbow": boolean;
   "explorer.ignoredFiles": "dim" | "hide";
   "sessions.restore": "ask" | "off";
   "terminal.fontFamily": string;
@@ -38,6 +73,8 @@ export interface Settings {
   "git.path": string | null;
   "git.commitAgent": string | null;
   "git.worktreeFolder": string | null;
+  "git.blame.inline": boolean;
+  "git.gutter": boolean;
   "update.check": boolean;
 }
 
@@ -67,6 +104,36 @@ export const DEFAULT_SETTINGS: Settings = {
   "editor.insertSpaces": true,
   "editor.lineNumbers": true,
   "editor.tabLimit": 12,
+  "editor.autoRenameTag": true,
+  "editor.autocomplete": true,
+  "editor.pathCompletion": true,
+  "todo.enabled": true,
+  "todo.tags": ["TODO", "FIXME", "HACK", "NOTE", "BUG", "XXX"],
+  "editor.inlineDiagnostics": true,
+  "lint.onSave": "auto",
+  "lint.tools": ["eslint", "biome", "ruff"],
+  "spell.enabled": true,
+  "spell.language": "en_US",
+  "spell.scope": "commentsAndStrings",
+  "editor.formatOnSave": false,
+  "format.prefer": {},
+  "format.timeoutMs": 5000,
+  "editor.importCost": true,
+  "importCost.thresholds": [10, 50],
+  "lsp.enabled": false,
+  "lsp.servers": {},
+  "lsp.idleShutdownMinutes": 10,
+  "runtimeLogs.enabled": false,
+  "runtimeLogs.maxPerLine": 20,
+  "localHistory.enabled": true,
+  "localHistory.days": 7,
+  "editor.mergeConflicts": true,
+  "editor.overviewRuler": true,
+  "editor.stickyScroll": true,
+  "editor.editorConfig": true,
+  "markdown.mermaid": true,
+  "editor.colorHighlight": true,
+  "editor.indentRainbow": true,
   "explorer.ignoredFiles": "dim",
   "sessions.restore": "ask",
   "terminal.fontFamily": "Geist Mono",
@@ -95,5 +162,7 @@ export const DEFAULT_SETTINGS: Settings = {
   "git.path": null,
   "git.commitAgent": null,
   "git.worktreeFolder": null,
+  "git.blame.inline": true,
+  "git.gutter": true,
   "update.check": true,
 };

@@ -1,4 +1,4 @@
-import { createEffect, createResource, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createResource, lazy, onCleanup, onMount, Show } from "solid-js";
 import { keymap, registerBuiltinCommands, registry, restoreZoom } from "./app/commands";
 import { installAppMenu } from "./app/menu";
 import {
@@ -13,6 +13,7 @@ import {
 import { installKeyDispatcher } from "./commands/dispatcher";
 import { EditorPane } from "./editor/EditorPane";
 import { FileHistory } from "./git/FileHistory";
+import { localHistoryPath } from "./git/localHistoryOpen";
 import { inTauri, ipc } from "./ipc";
 import { AskDialog } from "./layout/Confirm";
 import { MenuHost } from "./layout/Menu";
@@ -89,6 +90,8 @@ function Workspace() {
   );
 }
 
+/** Local History dialog (feature 11): its own chunk, loaded when first opened. */
+const LocalHistory = lazy(() => import("./git/LocalHistory"));
 export function App() {
   const [info] = createResource(ipc.appInfo);
 
@@ -140,6 +143,7 @@ export function App() {
       <DragHint />
       <WorktreeDialog />
       <FileHistory />
+      <Show when={localHistoryPath()}>{(p) => <LocalHistory path={p()} />}</Show>
       <AskDialog />
       <MenuHost />
       <Toasts />

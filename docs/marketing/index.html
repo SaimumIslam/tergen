@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tergen: desktop workspace for Claude Code, Codex and terminal agents</title>
 <meta name="description" content="tergen is an open-source desktop workspace for terminal coding agents. Run Claude Code, Codex and your dev server in tabs, then review changes hunk by hunk.">
-<meta name="theme-color" content="#0b0c0e">
+<meta name="theme-color" content="#0d0e11">
 <meta property="og:type" content="website">
 <meta property="og:title" content="tergen — run coding agents side by side">
 <meta property="og:description" content="Run coding agents in real terminals. Review every line they touch.">
@@ -26,7 +26,7 @@
    "@id": "https://saimumislam.github.io/tergen/",
    "url": "https://saimumislam.github.io/tergen/",
    "name": "tergen",
-   "dateModified": "2026-11-29",
+   "dateModified": "2026-12-11",
    "inLanguage": "en",
    "about": {
     "@id": "https://saimumislam.github.io/tergen/#app"
@@ -39,7 +39,7 @@
    "description": "tergen is an open-source desktop workspace for terminal coding agents. It runs agents such as Claude Code and Codex in real terminals next to your dev server, shows what they change as live diffs, and lets you stage or discard those changes one hunk at a time. It ships no model.",
    "applicationCategory": "DeveloperApplication",
    "operatingSystem": "macOS 13+, Linux, Windows",
-   "softwareVersion": "0.1.0",
+   "softwareVersion": "0.2.0",
    "isAccessibleForFree": true,
    "license": "https://opensource.org/license/mit",
    "offers": {
@@ -96,7 +96,7 @@
      "name": "Is tergen an IDE?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "No. tergen is built for running agents and reviewing their work, with an editor for inspection and quick fixes. It leaves out language servers, autocomplete, diagnostics, a debugger and built-in AI chat. Keep your IDE for heavy development by hand."
+      "text": "No. tergen is built for running agents and reviewing their work. Its editor is for inspection and quick fixes, with lint and format using your project's tools, autocomplete, and opt-in language servers for diagnostics and go to definition. It leaves out a debugger, refactoring tools and built-in AI chat. Keep your IDE for heavy development by hand."
      }
     },
     {
@@ -112,7 +112,7 @@
      "name": "Is tergen free, and can I download it?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "tergen is free and open source under the MIT license, for macOS, Linux and Windows. It is an early version. Installers are listed in the download section once a release is published on GitHub, and you can also build it from source. Your agent subscription or API usage is billed separately."
+      "text": "tergen is free and open source under the MIT license, for macOS, Linux and Windows. It is an early version. Installers for each system are in the download section and on GitHub Releases, and you can also build it from source. Your agent subscription or API usage is billed separately."
      }
     }
    ]
@@ -122,15 +122,23 @@
 </script>
 <link rel="icon" href="assets/AppIcon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/AppIcon-32.png" sizes="32x32" type="image/png">
+<link rel="preload" href="assets/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <script src="main.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-apple" viewBox="0 0 24 24"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></symbol>
+  <symbol id="i-windows" viewBox="0 0 24 24"><path d="M3 5.4 10.4 4.3v7.2H3zM11.6 4.15 21 2.8v8.7h-9.4zM3 12.5h7.4v7.2L3 18.6zM11.6 12.5H21v8.7l-9.4-1.35z"/></symbol>
+  <symbol id="i-linux" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2c-2.6 0-4 2.1-4 4.6 0 1.3-.4 2.4-1.2 3.6C5.6 12 4.5 14 4.5 16.3c0 1.1.3 2 .8 2.7h13.4c.5-.7.8-1.6.8-2.7 0-2.3-1.1-4.3-2.3-6.1-.8-1.2-1.2-2.3-1.2-3.6C16 4.1 14.6 2 12 2zm0 8.6c-1.9 0-3.3 2.3-3.3 4.9s1.4 3.4 3.3 3.4 3.3-.8 3.3-3.4-1.4-4.9-3.3-4.9zM10.6 5.4a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6zm2.8 0a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6z"/><path d="M3.8 20.3c0-.9 1.4-1.5 3.1-1.5s3.1.6 3.1 1.5S8.6 22 6.9 22s-3.1-.8-3.1-1.7zm10.2 0c0-.9 1.4-1.5 3.1-1.5s3.1.6 3.1 1.5-1.4 1.7-3.1 1.7-3.1-.8-3.1-1.7z"/></symbol>
+</svg>
+
 <header class="site-head">
   <div class="wrap head-row">
-    <a class="brand" href="#top"><img src="assets/AppIcon.svg" alt="" width="28" height="28"><span>tergen</span></a>
+    <a class="brand" href="#top" aria-label="tergen home"><i></i>tergen</a>
     <nav aria-label="Sections">
       <a href="#review">Review</a>
       <a href="#features">Features</a>
@@ -139,23 +147,30 @@
       <a href="#roadmap">Roadmap</a>
       <a href="#faq">FAQ</a>
     </nav>
-    <a class="btn btn-ghost" href="https://github.com/SaimumIslam/tergen">GitHub</a>
+    <a class="btn" href="https://github.com/SaimumIslam/tergen">GitHub →</a>
   </div>
 </header>
 
 <main id="main">
 
   <section id="top" class="wrap hero">
-    <p class="status-pill"><span class="dot dot-amber"></span><span id="status-version">v0.1.0 · pre-release</span> · MIT · macOS, Linux, Windows</p>
-    <h1>Run coding agents side by side. <em>Review every line they touch.</em></h1>
+    <p class="pill"><span class="dot dot-amber"></span><span id="status-version">v0.2.0 · pre-release</span> · MIT ·
+      <span class="os-icons" role="img" aria-label="macOS, Linux and Windows"><svg><use href="#i-apple"/></svg><svg><use href="#i-linux"/></svg><svg><use href="#i-windows"/></svg></span></p>
+    <h1>Run coding agents side by side.<br>Review every <span>line</span> they touch.</h1>
     <p class="lede">tergen is an open-source desktop workspace for terminal coding agents. Claude Code, Codex and your dev server run in tabs. Their changes land in a diff you can stage or discard one hunk at a time.</p>
     <div class="cta">
-      <a class="btn btn-primary" href="#download" data-dl-cta>Download</a>
-      <a class="btn btn-ghost" href="#review">Try the review keys</a>
+      <a class="btn btn-lg" href="#download" data-dl-cta>Download</a>
     </div>
   </section>
 
   <section id="review" class="wrap wrap-wide demo-section" aria-labelledby="demo-title">
+    <div class="chips" role="group" aria-label="Choose an agent">
+      <button class="chip" type="button" data-agent="claude" aria-pressed="true" style="--c:#d97757"><i></i>Claude Code</button>
+      <button class="chip" type="button" data-agent="codex" aria-pressed="false" style="--c:#19c37d"><i></i>Codex</button>
+      <button class="chip" type="button" data-agent="gemini" aria-pressed="false" style="--c:#4587f5"><i></i>Gemini CLI</button>
+      <button class="chip" type="button" data-agent="opencode" aria-pressed="false" style="--c:#9b8cff"><i></i>OpenCode</button>
+    </div>
+
     <div class="demo-bar">
       <div>
         <h2 id="demo-title" class="demo-title">Try it: review an agent's edit</h2>
@@ -171,12 +186,12 @@
         <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
         <span class="app-project">acme-api</span>
         <span class="app-search" aria-hidden="true">Search files and commands <kbd>⌘P</kbd></span>
-        <span class="app-attn"><span class="dot dot-amber pulse"></span>Codex needs input</span>
+        <span class="app-attn"><span class="dot dot-amber pulse"></span>Frontend needs input</span>
       </div>
       <div class="app-body">
         <aside class="app-side">
           <div class="side-tabs" aria-hidden="true"><span>Files</span><span class="on">Changes</span><span>History</span></div>
-          <p class="side-scope">Since Claude – Backend started</p>
+          <p class="side-scope">Since <span data-f="session">Claude – Backend</span> started</p>
           <p class="side-group">Unstaged <b id="n-unstaged">3</b></p>
           <ul id="list-unstaged"></ul>
           <p class="side-group">Staged <b id="n-staged">0</b></p>
@@ -186,22 +201,22 @@
 
         <div class="app-term">
           <div class="tabs" aria-hidden="true">
-            <span class="tab on"><span class="dot dot-green"></span>Claude – Backend</span>
+            <span class="tab on"><span class="dot dot-ac"></span><span data-f="session">Claude – Backend</span></span>
             <span class="tab"><span class="dot dot-green"></span>Dev Server</span>
-            <span class="tab tab-attn"><span class="dot dot-amber"></span>Codex</span>
+            <span class="tab tab-attn"><span class="dot dot-amber"></span>Frontend</span>
           </div>
           <div class="term">
-            <p><span class="t-dim">~/code/acme-api $</span> claude</p>
-            <p class="t-prompt"><span class="t-amber">›</span> Return 400 on bad ids in GET /users/:id and validate PATCH bodies.</p>
+            <p><span class="t-dim">~/code/acme-api $</span> <span data-f="cmd">claude</span></p>
+            <p class="t-prompt"><span class="t-ac">›</span> Return 400 on bad ids in GET /users/:id and validate PATCH bodies.</p>
             <p><span class="t-dim">read </span> <span class="t-link">src/routes/user.ts</span></p>
             <p><span class="t-green">edit </span> <span class="t-link">src/routes/user.ts:20</span> <span class="t-dim">+7 −3</span></p>
             <p><span class="t-green">edit </span> <span class="t-link">src/routes/user.ts:31</span> <span class="t-dim">+5 −2</span></p>
             <p><span class="t-dim">run  </span> npm test -- users</p>
             <p class="t-green">      ✓ 14 passed · 1.21s</p>
             <p class="t-gap">Done. Ids are parsed as integers and errors are structured JSON.</p>
-            <p class="t-input"><span class="t-amber">›</span> <span id="term-input"></span><span class="caret" aria-hidden="true"></span></p>
+            <p class="t-input"><span class="t-ac">›</span> <span id="term-input"></span><span class="caret" aria-hidden="true"></span></p>
           </div>
-          <div class="term-foot"><span><span class="dot dot-green"></span>claude · since 14:02</span><span class="meter" aria-label="Context used 62%"><i></i></span><span>62% · $2.14 · 1h 48m</span></div>
+          <div class="term-foot"><span><span class="dot dot-ac"></span><span data-f="cmd">claude</span> · since 14:02</span><span data-usage><span class="meter" aria-label="Context used 62%"><i></i></span> 62% · $2.14 · </span><span>1h 48m</span></div>
         </div>
 
         <div class="app-diff">
@@ -211,20 +226,22 @@
       </div>
       <p class="toast" id="toast" role="status" aria-live="polite"></p>
     </div>
-    <p class="demo-note">Illustration with sample data. It runs in your browser and is not the app itself.</p>
+    <p class="demo-note">Pick an agent and the workspace recolors. All four run in tergen today; context and cost read-outs cover Claude Code and Codex. Illustration with sample data, running in your browser.</p>
   </section>
 
   <section class="wrap section" aria-labelledby="loop-title">
+    <p class="eyebrow">01 — The loop</p>
     <h2 id="loop-title">The agent writes. You decide what stays.</h2>
     <ol class="loop">
-      <li><span class="step">1</span><h3>Run</h3><p>Agents and commands in real terminals, with your own shell. Full-screen TUIs work.</p></li>
-      <li><span class="step">2</span><h3>Watch</h3><p>Open files reload as the agent writes. Unsaved edits raise a conflict bar and are never overwritten silently.</p></li>
-      <li><span class="step">3</span><h3>Review</h3><p>Unified or side-by-side diffs with word-level highlights, hunk to hunk across files.</p></li>
-      <li><span class="step">4</span><h3>Accept or reject</h3><p>Stage or discard by hunk. Every discard goes on an undo stack that survives restarts.</p></li>
+      <li><span class="step">01</span><h3>Run</h3><p>Agents and commands in real terminals, with your own shell. Full-screen TUIs work.</p></li>
+      <li><span class="step">02</span><h3>Watch</h3><p>Open files reload as the agent writes. Unsaved edits raise a conflict bar and are never overwritten silently.</p></li>
+      <li><span class="step">03</span><h3>Review</h3><p>Unified or side-by-side diffs with word-level highlights, hunk to hunk across files.</p></li>
+      <li><span class="step">04</span><h3>Accept or reject</h3><p>Stage or discard by hunk. Every discard goes on an undo stack that survives restarts.</p></li>
     </ol>
   </section>
 
   <section id="features" class="wrap section" aria-labelledby="features-title">
+    <p class="eyebrow">02 — Features</p>
     <h2 id="features-title">Built around the terminal, not around an IDE.</h2>
 
     <div class="bento">
@@ -248,7 +265,7 @@
       <article class="card">
         <h3>Know when you're needed</h3>
         <p>A terminal bell or OSC 9 / 777 notification badges the tab, and notifies your OS if the window is unfocused. No output scraping.</p>
-        <p class="chip chip-amber"><span class="dot dot-amber"></span>Codex needs input</p>
+        <p class="badge badge-amber"><span class="dot dot-amber"></span>Codex needs input</p>
       </article>
 
       <article class="card card-wide">
@@ -270,7 +287,7 @@
       <article class="card">
         <h3>Context and cost in view</h3>
         <p>Context use, reported or estimated cost, session time and prompt history, read from the files Claude Code and Codex already write. Read-only.</p>
-        <p class="chip"><span class="meter"><i></i></span>62% · $2.14</p>
+        <p class="badge"><span class="meter"><i></i></span>62% · $2.14</p>
       </article>
 
       <article class="card">
@@ -280,10 +297,21 @@
       </article>
 
       <article class="card card-full">
+        <h3>An editor that helps, then gets out of the way</h3>
+        <p>Lint and format with your project's own tools, autocomplete, spell check, inline blame, import cost, a Todos view and local history. Language servers are opt-in. Nothing runs at startup, and tools are never downloaded for you.</p>
+        <ul class="viewers">
+          <li><b>Lint on save</b>Biome, ESLint, Ruff</li>
+          <li><b>Format</b>your formatter, on save optional</li>
+          <li><b>Language servers</b>opt-in, per language</li>
+          <li><b>Local history</b>every save, restorable</li>
+        </ul>
+      </article>
+
+      <article class="card card-full">
         <h3>Files that read better than raw text</h3>
         <p>One key switches between the view and the source. Both update live as the agent writes.</p>
         <ul class="viewers">
-          <li><b>Markdown</b>preview or split</li>
+          <li><b>Markdown</b>preview, split, Mermaid</li>
           <li><b>JSON</b>collapsible tree</li>
           <li><b>CI workflows</b>job pipeline</li>
           <li><b>Dockerfile</b>stages and layers</li>
@@ -300,6 +328,7 @@
 
   <section class="wrap section split" aria-labelledby="local-title">
     <div>
+      <p class="eyebrow">03 — Local</p>
       <h2 id="local-title">Your agents, your keys, your machine.</h2>
       <p class="muted">tergen ships no model. It runs the agent CLIs you already have installed and logged in. It detects Claude Code, Codex, Gemini CLI and OpenCode on your PATH, and any other command can be a custom profile.</p>
       <ul class="facts">
@@ -326,13 +355,14 @@
 
   <section id="download" class="wrap section" aria-labelledby="download-title">
     <div class="dl-head">
+      <p class="eyebrow">04 — Download</p>
       <h2 id="download-title">Download tergen.</h2>
       <p class="muted" id="dl-status" role="status">Installers are published on GitHub Releases.</p>
-      <a class="btn btn-primary" id="dl-primary" href="https://github.com/SaimumIslam/tergen/releases">See GitHub releases</a>
+      <a class="btn btn-lg" id="dl-primary" href="https://github.com/SaimumIslam/tergen/releases">See GitHub releases</a>
     </div>
     <div class="downloads">
       <article data-os-card="mac">
-        <h3>macOS</h3>
+        <h3><svg class="os" aria-hidden="true"><use href="#i-apple"/></svg>macOS</h3>
         <p>Version 13 or later</p>
         <ul>
           <li><a href="https://github.com/SaimumIslam/tergen/releases" data-asset="mac-arm"><span>Apple Silicon</span><small>.dmg</small></a></li>
@@ -340,7 +370,7 @@
         </ul>
       </article>
       <article data-os-card="windows">
-        <h3>Windows</h3>
+        <h3><svg class="os" aria-hidden="true"><use href="#i-windows"/></svg>Windows</h3>
         <p>64-bit</p>
         <ul>
           <li><a href="https://github.com/SaimumIslam/tergen/releases" data-asset="win-exe"><span>Installer</span><small>.exe</small></a></li>
@@ -348,11 +378,12 @@
         </ul>
       </article>
       <article data-os-card="linux">
-        <h3>Linux</h3>
+        <h3><svg class="os" aria-hidden="true"><use href="#i-linux"/></svg>Linux</h3>
         <p>64-bit x86</p>
         <ul>
           <li><a href="https://github.com/SaimumIslam/tergen/releases" data-asset="linux-appimage"><span>Any distribution</span><small>.AppImage</small></a></li>
           <li><a href="https://github.com/SaimumIslam/tergen/releases" data-asset="linux-deb"><span>Debian and Ubuntu</span><small>.deb</small></a></li>
+          <li><a href="https://github.com/SaimumIslam/tergen/releases" data-asset="linux-rpm"><span>Fedora and RHEL</span><small>.rpm</small></a></li>
         </ul>
       </article>
     </div>
@@ -362,40 +393,41 @@
   <section id="install" class="wrap section split" aria-labelledby="install-title">
     <div>
       <h2 id="install-title">Other ways to install.</h2>
-      <p class="muted">Build from source, or use a package command. Homebrew and the script need a published release.</p>
+      <p class="muted">Use a package command, or build from source.</p>
     </div>
     <div class="install" data-tabs>
       <div class="install-tabs" role="tablist" aria-label="Install method">
         <button role="tab" id="tab-src" aria-controls="p-src" aria-selected="true">From source</button>
-        <button role="tab" id="tab-brew" aria-controls="p-brew" aria-selected="false">Homebrew <small data-prerelease>soon</small></button>
-        <button role="tab" id="tab-script" aria-controls="p-script" aria-selected="false">Script <small data-prerelease>soon</small></button>
+        <button role="tab" id="tab-brew" aria-controls="p-brew" aria-selected="false">Homebrew</button>
+        <button role="tab" id="tab-script" aria-controls="p-script" aria-selected="false">Script</button>
       </div>
       <div class="panel" role="tabpanel" id="p-src" aria-labelledby="tab-src">
 <pre><code>git clone https://github.com/SaimumIslam/tergen
 cd tergen
 pnpm install
 pnpm dev</code></pre>
-        <div class="panel-foot"><span>Needs git, Node 20+, pnpm, Rust 1.90+ and the <a href="https://tauri.app/start/prerequisites/">Tauri prerequisites</a></span><button class="copy">Copy</button></div>
+        <div class="panel-foot"><span>Needs git, Node 20+, pnpm, Rust 1.90+ and the <a href="https://tauri.app/start/prerequisites/">Tauri prerequisites</a></span><button class="copy" type="button">Copy</button></div>
       </div>
       <div class="panel" role="tabpanel" id="p-brew" aria-labelledby="tab-brew">
 <pre><code>brew tap SaimumIslam/tergen https://github.com/SaimumIslam/tergen
 brew trust --cask saimumislam/tergen/tergen
 brew install --cask saimumislam/tergen/tergen</code></pre>
-        <div class="panel-foot"><span>macOS 13+ · needs a published release</span><button class="copy">Copy</button></div>
+        <div class="panel-foot"><span>macOS 13+</span><button class="copy" type="button">Copy</button></div>
       </div>
       <div class="panel" role="tabpanel" id="p-script" aria-labelledby="tab-script">
 <pre><code>curl -fsSL https://raw.githubusercontent.com/SaimumIslam/tergen/main/scripts/install.sh | sh</code></pre>
-        <div class="panel-foot"><span>macOS and Linux · needs a published release</span><button class="copy">Copy</button></div>
+        <div class="panel-foot"><span>macOS and Linux</span><button class="copy" type="button">Copy</button></div>
       </div>
     </div>
   </section>
 
   <section id="shortcuts" class="wrap section" aria-labelledby="keys-title">
+    <p class="eyebrow">05 — Shortcuts</p>
     <div class="section-head">
       <h2 id="keys-title">Review at the speed you read.</h2>
       <div class="seg" role="group" aria-label="Platform">
-        <button data-os="mac" aria-pressed="true">macOS</button>
-        <button data-os="other" aria-pressed="false">Linux / Windows</button>
+        <button data-os="mac" aria-pressed="true"><svg class="os" aria-hidden="true"><use href="#i-apple"/></svg>macOS</button>
+        <button data-os="other" aria-pressed="false"><svg class="os" aria-hidden="true"><use href="#i-linux"/></svg><svg class="os" aria-hidden="true"><use href="#i-windows"/></svg>Linux / Windows</button>
       </div>
     </div>
     <div class="keys" id="keys" data-os="mac">
@@ -430,33 +462,35 @@ brew install --cask saimumislam/tergen/tergen</code></pre>
   </section>
 
   <section id="roadmap" class="wrap section" aria-labelledby="road-title">
+    <p class="eyebrow">06 — Roadmap</p>
     <h2 id="road-title">Where it stands.</h2>
     <p class="muted">Planned in the open. Propose or discuss features in <a href="https://github.com/SaimumIslam/tergen/issues">GitHub issues</a>.</p>
     <div class="road">
       <article>
-        <h3><span class="dot dot-green"></span>In the code</h3>
+        <h3><span class="tag tag-green">in the code</span></h3>
         <ul>
+          <li>Installers for macOS, Windows and Linux (v0.2.0)</li>
           <li>Multiple terminal sessions and splits</li>
           <li>Hunk staging, discard and undo</li>
           <li>Session changes and plan cards</li>
           <li>Worktree sessions and file viewers</li>
+          <li>Editor assists and opt-in language servers</li>
         </ul>
       </article>
       <article>
-        <h3><span class="dot dot-amber"></span>Next</h3>
+        <h3><span class="tag tag-amber">next</span></h3>
         <ul>
           <li>Hands-on testing on all three systems</li>
-          <li>First packaged release</li>
           <li>Signed and notarized installers</li>
           <li>Homebrew install and auto-update</li>
         </ul>
       </article>
       <article>
-        <h3><span class="dot dot-grey"></span>Later</h3>
+        <h3><span class="tag">later</span></h3>
         <ul>
           <li>Custom theme files</li>
           <li>More agent adapters</li>
-          <li>Optional language intelligence, opt-in</li>
+          <li>Deeper agent integration where agents expose stable interfaces</li>
         </ul>
       </article>
     </div>
@@ -470,7 +504,7 @@ brew install --cask saimumislam/tergen/tergen</code></pre>
         <tbody>
           <tr><th scope="row">Terminals</th><td>Real terminals, tabs, up to four splits</td><td>Remote or SSH workspaces</td></tr>
           <tr><th scope="row">Review</th><td>Diffs, hunk staging, discard with undo, commit</td><td>Merge conflict resolution, pull requests</td></tr>
-          <tr><th scope="row">Editing</th><td>Highlighting, multi-cursor, find, quick fixes</td><td>Language servers, autocomplete, diagnostics, debugger</td></tr>
+          <tr><th scope="row">Editing</th><td>Highlighting, multi-cursor, find, lint, format, autocomplete, opt-in language servers</td><td>Debugger, refactoring</td></tr>
           <tr><th scope="row">AI</th><td>Runs the agent CLIs you already have</td><td>Built-in chat, model APIs, API key management</td></tr>
           <tr><th scope="row">Extending</th><td>Custom profiles, key remapping, themes</td><td>Plugin marketplace</td></tr>
         </tbody>
@@ -479,59 +513,61 @@ brew install --cask saimumislam/tergen/tergen</code></pre>
   </section>
 
   <section id="faq" class="wrap section" aria-labelledby="faq-title">
+    <p class="eyebrow">FAQ</p>
     <h2 id="faq-title">Questions about tergen.</h2>
     <div class="faq">
-      <article>
-        <h3>What is tergen?</h3>
+      <details open>
+        <summary>What is tergen?</summary>
         <p>tergen is an open-source desktop workspace for terminal coding agents. It runs agents such as Claude Code and Codex in real terminals next to your dev server, shows what they change as live diffs, and lets you stage or discard those changes one hunk at a time. It ships no model.</p>
-      </article>
-      <article>
-        <h3>How do I review changes made by Claude Code or Codex?</h3>
+      </details>
+      <details>
+        <summary>How do I review changes made by Claude Code or Codex?</summary>
         <p>Start the agent in a tergen tab. tergen snapshots the working tree when the session starts, so the Changes panel can show only what happened since then. In the diff, move between hunks with j and k, press s to stage, x to discard, u to undo, or a to send a hunk to the agent.</p>
-      </article>
-      <article>
-        <h3>Which coding agents work with tergen?</h3>
+      </details>
+      <details>
+        <summary>Which coding agents work with tergen?</summary>
         <p>Any command-line agent runs in a tergen terminal. Claude Code, Codex, Gemini CLI and OpenCode are detected automatically when installed, and other commands can be added as custom profiles. Context use, cost, plan cards and prompt history are available for Claude Code and Codex.</p>
-      </article>
-      <article>
-        <h3>Can I run several coding agents at the same time?</h3>
+      </details>
+      <details>
+        <summary>Can I run several coding agents at the same time?</summary>
         <p>Yes. Each agent gets its own session tab, and up to four terminals can sit side by side. To stop agents from editing the same files, start each one in its own git worktree on its own branch, then bring its work back as unstaged changes and review it.</p>
-      </article>
-      <article>
-        <h3>Is tergen an IDE?</h3>
-        <p>No. tergen is built for running agents and reviewing their work, with an editor for inspection and quick fixes. It leaves out language servers, autocomplete, diagnostics, a debugger and built-in AI chat. Keep your IDE for heavy development by hand.</p>
-      </article>
-      <article>
-        <h3>Does tergen send my code anywhere?</h3>
+      </details>
+      <details>
+        <summary>Is tergen an IDE?</summary>
+        <p>No. tergen is built for running agents and reviewing their work. Its editor is for inspection and quick fixes, with lint and format using your project's tools, autocomplete, and opt-in language servers for diagnostics and go to definition. It leaves out a debugger, refactoring tools and built-in AI chat. Keep your IDE for heavy development by hand.</p>
+      </details>
+      <details>
+        <summary>Does tergen send my code anywhere?</summary>
         <p>tergen has no accounts or cloud service, collects no telemetry by default and calls no model APIs. The agents you run inside it send data to their own providers under their own terms. Release builds check for updates, and you can turn that check off in settings.</p>
-      </article>
-      <article>
-        <h3>Is tergen free, and can I download it?</h3>
-        <p>tergen is free and open source under the MIT license, for macOS, Linux and Windows. It is an early version. Installers are listed in the download section once a release is published on GitHub, and you can also build it from source. Your agent subscription or API usage is billed separately.</p>
-      </article>
+      </details>
+      <details>
+        <summary>Is tergen free, and can I download it?</summary>
+        <p>tergen is free and open source under the MIT license, for macOS, Linux and Windows. It is an early version. Installers for each system are in the download section and on GitHub Releases, and you can also build it from source. Your agent subscription or API usage is billed separately.</p>
+      </details>
     </div>
-    <p class="muted small">Last updated <time datetime="2026-11-29">November 29, 2026</time>. Maintained by <a href="https://github.com/SaimumIslam">SaimumIslam</a> on GitHub.</p>
+    <p class="muted small">Last updated <time datetime="2026-12-11">December 11, 2026</time>. Maintained by <a href="https://github.com/SaimumIslam">SaimumIslam</a> on GitHub.</p>
   </section>
 
-  <section class="wrap section closing" aria-labelledby="close-title">
+  <section class="wrap closing" aria-labelledby="close-title">
     <img src="assets/AppIcon-256.png" alt="" width="88" height="88">
     <h2 id="close-title">Try it on your next agent session.</h2>
-    <p class="muted">Open source. Bug reports from real projects help the most right now.</p>
     <div class="cta">
-      <a class="btn btn-primary" href="#download" data-dl-cta>Download</a>
-      <a class="btn btn-ghost" href="https://github.com/SaimumIslam/tergen/issues">Report an issue</a>
+      <a class="btn btn-lg" href="#download" data-dl-cta>Download</a>
+      <a class="ghost" href="https://github.com/SaimumIslam/tergen/issues">Report an issue →</a>
     </div>
+    <p class="muted small">Open source (MIT). Bug reports from real projects help the most right now.</p>
   </section>
 </main>
 
-<footer>
+<footer class="site-foot">
   <div class="wrap foot-row">
-    <img src="assets/AppIcon.svg" alt="" width="20" height="20">
     <span>tergen · MIT license</span>
-    <span class="grow"></span>
-    <a href="https://github.com/SaimumIslam/tergen">Source</a>
-    <a href="https://github.com/SaimumIslam/tergen/releases">Releases</a>
-    <a href="https://github.com/SaimumIslam/tergen/issues">Issues</a>
+    <nav aria-label="Footer">
+      <a href="https://github.com/SaimumIslam/tergen">Source</a>
+      <a href="https://github.com/SaimumIslam/tergen/releases">Releases</a>
+      <a href="https://github.com/SaimumIslam/tergen/issues">Issues</a>
+      <a href="llms.txt">llms.txt</a>
+    </nav>
   </div>
   <p class="wrap legal">Claude Code, Codex, Gemini CLI and OpenCode are products of their respective owners. tergen is not affiliated with them.</p>
 </footer>

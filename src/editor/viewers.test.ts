@@ -6,6 +6,8 @@ const readOnly = new Set<string>();
 const reads: string[] = [];
 
 vi.mock("../ipc", () => ({
+  inTauri: false,
+  call: () => Promise.reject(new Error("no backend")),
   isIpcError: (e: unknown) => typeof e === "object" && e !== null && "code" in e,
   errorMessage: (e: unknown) => String(e),
   ipc: {

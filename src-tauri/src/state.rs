@@ -42,4 +42,8 @@ pub struct AppState {
     pub history: Arc<tergen_core::agents::history::HistoryStore>,
     /// Commit message draft in progress (plan.md Phase 8).
     pub drafts: crate::commit::DraftState,
+    /// Local history snapshots (editor-plan.md feature 11).
+    pub local_history: Arc<tergen_core::local_history::LocalHistory>,
+    /// Language servers (editor-plan.md feature 9), opt-in.
+    pub lsp: Arc<tergen_core::lsp::LspManager>,
 }

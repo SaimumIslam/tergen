@@ -174,6 +174,11 @@ mod sys {
     }
 }
 
+/// The process group of `pid` (used to kill a short-lived tool on timeout).
+pub(crate) fn sys_group(pid: u32) -> std::io::Result<sys::Group> {
+    sys::Group::attach(pid)
+}
+
 /// Tracks process trees by the pid of their root process.
 #[derive(Default)]
 pub struct ProcessRegistry {

@@ -4,6 +4,7 @@ import { defaultKeybindings } from "../commands/defaults";
 import { Keymap } from "../commands/keybindings";
 import { CommandRegistry } from "../commands/registry";
 import { userKeys } from "../commands/userKeys";
+import { assistCommands } from "../editor/assistCommands";
 import { editorCommands } from "../editor/commands";
 import { openFile } from "../editor/tabs";
 import { explorerCommands } from "../explorer/commands";
@@ -233,6 +234,7 @@ export function registerBuiltinCommands(): void {
     ...cmds,
     ...terminalCommands,
     ...editorCommands,
+    ...assistCommands,
     ...explorerCommands,
     ...projectCommands,
     ...reviewCommands,

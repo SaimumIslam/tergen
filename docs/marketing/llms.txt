@@ -2,7 +2,7 @@
 
 > tergen is an open-source desktop workspace for terminal coding agents. It runs agents such as Claude Code and Codex in real terminals next to your dev server, shows what they change as live diffs, and lets you stage or discard those changes one hunk at a time. It ships no model.
 
-Status: early version (0.1.0). License: MIT. Platforms: macOS 13+, Linux, Windows. Last updated: 2026-11-29.
+Status: early version (0.2.0). License: MIT. Platforms: macOS 13+, Linux, Windows. Last updated: 2026-12-11.
 
 ## Links
 
@@ -44,7 +44,7 @@ Yes. Each agent gets its own session tab, and up to four terminals can sit side 
 
 ### Is tergen an IDE?
 
-No. tergen is built for running agents and reviewing their work, with an editor for inspection and quick fixes. It leaves out language servers, autocomplete, diagnostics, a debugger and built-in AI chat. Keep your IDE for heavy development by hand.
+No. tergen is built for running agents and reviewing their work. Its editor is for inspection and quick fixes, with lint and format using your project's tools, autocomplete, and opt-in language servers for diagnostics and go to definition. It leaves out a debugger, refactoring tools and built-in AI chat. Keep your IDE for heavy development by hand.
 
 ### Does tergen send my code anywhere?
 
@@ -52,7 +52,7 @@ tergen has no accounts or cloud service, collects no telemetry by default and ca
 
 ### Is tergen free, and can I download it?
 
-tergen is free and open source under the MIT license, for macOS, Linux and Windows. It is an early version. Installers are listed in the download section once a release is published on GitHub, and you can also build it from source. Your agent subscription or API usage is billed separately.
+tergen is free and open source under the MIT license, for macOS, Linux and Windows. It is an early version. Installers for each system are in the download section and on GitHub Releases, and you can also build it from source. Your agent subscription or API usage is billed separately.
 
 ## Scope
 
@@ -60,6 +60,6 @@ tergen is free and open source under the MIT license, for macOS, Linux and Windo
 |---|---|---|
 | Terminals | Real terminals, tabs, up to four splits | Remote or SSH workspaces |
 | Review | Diffs, hunk staging, discard with undo, commit | Merge conflict resolution, pull requests |
-| Editing | Highlighting, multi-cursor, find, quick fixes | Language servers, autocomplete, diagnostics, debugger |
+| Editing | Highlighting, multi-cursor, find, lint, format, autocomplete, opt-in language servers | Debugger, refactoring |
 | AI | Runs the agent CLIs you already have | Built-in chat, model APIs, API key management |
 | Extending | Custom profiles, key remapping, themes | Plugin marketplace |

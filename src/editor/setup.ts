@@ -170,6 +170,8 @@ export const compartments = {
   readOnly: new Compartment(),
   /** Conflict compare: the disk version shown inline (design 4d). */
   merge: new Compartment(),
+  /** Editor assists (docs/editor-plan.md), loaded per file after it opens. */
+  assists: new Compartment(),
 };
 
 function mergeButton(type: "accept" | "reject", action: (e: MouseEvent) => void): HTMLElement {
@@ -226,6 +228,7 @@ export function editorExtensions(o: SetupOptions): Extension {
     compartments.readOnly.of(readOnlyExtension(o.readOnly)),
     compartments.language.of([]),
     compartments.merge.of([]),
+    compartments.assists.of([]),
     highlightSpecialChars(),
     history(),
     drawSelection(),

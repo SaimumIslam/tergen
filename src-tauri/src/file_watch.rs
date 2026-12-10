@@ -36,6 +36,7 @@ pub fn start(
         Arc::new(move || exclude(&app))
     };
     let root_str = root.to_string_lossy().into_owned();
+    let root_path = root.clone();
     let on_batch = move |batch: Batch| {
         {
             let mut guard = index.lock().unwrap();
@@ -50,6 +51,19 @@ pub fn start(
             batch.changed.len(),
             batch.removed.len(),
             if batch.rescan { ", rescan" } else { "" }
+        );
+        // Local history: keep what something else (an agent, a tool) just wrote.
+        let written: Vec<String> = batch
+            .changed
+            .iter()
+            .filter(|c| matches!(c.kind, tergen_core::watcher::PathKind::File))
+            .map(|c| c.path.clone())
+            .collect();
+        crate::local_history::record_files(
+            &app,
+            root_path.clone(),
+            written,
+            tergen_core::local_history::Source::External,
         );
         let _ = app.emit(EVENT, Payload { root: root_str.clone(), batch });
     };

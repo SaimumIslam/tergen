@@ -4265,6 +4265,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "spellbook"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d204abcbdf8e88729306a8d0ca01a79d8a49969fe1f84696909d6dbc4321c1a"
+dependencies = [
+ "foldhash 0.2.0",
+ "hashbrown 0.17.2",
+]
+
+[[package]]
 name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4899,7 +4909,7 @@ dependencies = [
 
 [[package]]
 name = "tergen"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arboard",
  "log",
@@ -4919,8 +4929,9 @@ dependencies = [
 
 [[package]]
 name = "tergen-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
+ "flate2",
  "grep-matcher",
  "grep-regex",
  "grep-searcher",
@@ -4933,6 +4944,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "spellbook",
  "tempfile",
  "thiserror 2.0.21",
  "trash",
