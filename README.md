@@ -41,7 +41,7 @@ tergen runs locally, with no account and no telemetry by default. The full behav
 
 ## Project status
 
-tergen is an **early version (0.1.0)** and no release has been published yet, so for now you build it from source. Much of the app still needs hands-on testing in the native window on all three platforms. [Trying it and reporting what breaks](#contributing) is one of the most useful things you can do.
+tergen is an **early version (0.2.0)** and no release has been published yet, so for now you build it from source. Much of the app still needs hands-on testing in the native window on all three platforms. [Trying it and reporting what breaks](#contributing) is one of the most useful things you can do.
 
 ## Getting started
 
