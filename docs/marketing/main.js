@@ -1,4 +1,4 @@
-/* tergen marketing site: downloads, demo diff, theme picker, install tabs, shortcuts. */
+/* tergen marketing site: agent accent, downloads, demo diff, theme picker, install tabs, shortcuts. */
 "use strict";
 
 // Copied from the app's built-in themes (src/theme/themes/*.json).
@@ -125,7 +125,7 @@ function initDemo() {
       say("Discard undone");
     } else if (action === "ask") {
       input.textContent = `${FILE}:${hunk.range} `;
-      say("Sent to Claude – Backend. Enter is left to you.");
+      say(`Sent to ${$('[data-f="session"]', demo).textContent}. Enter is left to you.`);
     }
     render();
   }
@@ -238,6 +238,48 @@ function initThemes() {
   });
 }
 
+/* ---------- Agent picker: recolors the page with the agent's accent ---------- */
+
+// usage: tergen reads context and cost only for Claude Code and Codex.
+const AGENTS = {
+  claude: { accent: "#d97757", session: "Claude – Backend", cmd: "claude", usage: true },
+  codex: { accent: "#19c37d", session: "Codex – Backend", cmd: "codex", usage: true },
+  gemini: { accent: "#4587f5", session: "Gemini – Backend", cmd: "gemini", usage: false },
+  opencode: { accent: "#9b8cff", session: "OpenCode – Backend", cmd: "opencode", usage: false },
+};
+
+function initAgents() {
+  const chips = $$(".chip[data-agent]");
+  const order = chips.map((chip) => chip.dataset.agent);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let index = 0;
+  let timer;
+
+  const select = (id) => {
+    const agent = AGENTS[id];
+    index = order.indexOf(id);
+    document.documentElement.style.setProperty("--ac", agent.accent);
+    for (const chip of chips) chip.setAttribute("aria-pressed", String(chip.dataset.agent === id));
+    for (const node of $$('[data-f="session"]')) node.textContent = agent.session;
+    for (const node of $$('[data-f="cmd"]')) node.textContent = agent.cmd;
+    $("[data-usage]").hidden = !agent.usage;
+  };
+
+  for (const chip of chips) {
+    chip.addEventListener("click", () => {
+      clearInterval(timer);
+      select(chip.dataset.agent);
+    });
+  }
+  // Cycle until the visitor picks one, or interacts with the demo.
+  if (!reduced) {
+    timer = setInterval(() => {
+      if (!document.hidden) select(order[(index + 1) % order.length]);
+    }, 3200);
+    $("#demo").addEventListener("focusin", () => clearInterval(timer), { once: true });
+  }
+}
+
 /* ---------- Install tabs and copy ---------- */
 
 function initTabs() {
@@ -301,7 +343,8 @@ function initShortcuts() {
 
 /* ---------- Downloads ---------- */
 
-const RELEASE_API = "https://api.github.com/repos/SaimumIslam/tergen/releases/latest";
+// Drafts never appear here; /releases/latest would also skip pre-releases.
+const RELEASE_API = "https://api.github.com/repos/SaimumIslam/tergen/releases?per_page=10";
 
 // File names produced by the release workflow.
 const ASSETS = {
@@ -311,6 +354,7 @@ const ASSETS = {
   "win-msi": /_x64.*\.msi$/,
   "linux-appimage": /_amd64\.AppImage$/,
   "linux-deb": /_amd64\.deb$/,
+  "linux-rpm": /\.x86_64\.rpm$/,
 };
 
 const SYSTEMS = {
@@ -343,9 +387,9 @@ async function detectSystem() {
 // Throws when GitHub can't be reached or limits the request.
 async function latestRelease() {
   const response = await fetch(RELEASE_API, { headers: { Accept: "application/vnd.github+json" } });
-  if (response.status === 404) return null;
   if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
-  return response.json();
+  const releases = await response.json();
+  return releases.find((release) => !release.draft && release.assets.length) ?? null;
 }
 
 async function initDownloads() {
@@ -388,7 +432,6 @@ async function initDownloads() {
   }
 
   $("#status-version").textContent = release.tag_name;
-  for (const note of $$("[data-prerelease]")) note.remove();
 
   if (system && files[system]) {
     const label = `Download for ${SYSTEMS[system].label}`;
@@ -404,6 +447,7 @@ async function initDownloads() {
 }
 
 initDownloads();
+initAgents();
 initDemo();
 initThemes();
 initTabs();
