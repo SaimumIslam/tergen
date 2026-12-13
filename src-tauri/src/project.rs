@@ -304,6 +304,13 @@ pub fn fs_reveal(path: String, app: AppHandle, state: State<'_, AppState>) -> Ip
     app.opener().reveal_item_in_dir(abs).map_err(|e| IpcError::Internal(e.to_string()))
 }
 
+/// Whether a project path is (still) a file, for viewers that don't read text.
+#[tauri::command]
+pub async fn fs_file_exists(path: String, state: State<'_, AppState>) -> IpcResult<bool> {
+    let abs = workspace::resolve(&root(&state)?, &path)?;
+    blocking(move || Ok(abs.is_file())).await
+}
+
 /// Open with the OS default app (binary or too-large files).
 #[tauri::command]
 pub fn fs_open_external(path: String, app: AppHandle, state: State<'_, AppState>) -> IpcResult<()> {

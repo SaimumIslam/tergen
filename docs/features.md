@@ -160,6 +160,7 @@ Some files read better as something other than text. A bar above the editor swit
 | Images (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO) and SVG | Image (SVG: Preview / Source) | Fit / 1:1 / zoom (`Cmd`/`Ctrl` + wheel), checker / dark / light background, size and dimensions; *Send to agent* inserts the path. SVG renders as an image, so its scripts never run. |
 | CSV / TSV (`.csv`, `.tsv`) | Table / Source | Delimiter sniffed (`,` `;` `\|` tab; `.tsv` is tab), quoted and multi-line fields, sticky header, sort by column (numbers numerically), filter rows, uneven rows flagged; row number jumps to its line. First 2,000 rows render, *Show more* for the rest. |
 | HTML (`.html`, `.htm`) | Preview / Split / Source | Live preview in a sandboxed frame: no scripts, forms or network (inline styles and `data:` images show); `<title>` in the status; *Open in Browser* for the full page. |
+| PDF (`.pdf`) | Document | Pages rendered with pdf.js (loaded only when a PDF opens), drawn only near the screen; selectable text; page counter with previous / next; Fit width / zoom (`Cmd`/`Ctrl` + wheel); *Open Externally*, *Send to agent*. Read-only; re-renders when the file changes. Password-protected PDFs aren't opened. |
 
 ---
 

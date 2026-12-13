@@ -642,6 +642,8 @@ export const ipc = {
   openExternal: (path: string): Promise<void> => call("fs_open_external", { path }),
   readText: (source: FileSource, path: string): Promise<FileContent> =>
     call("fs_read_text", { source, path }),
+  /** Whether a project path is (still) a file. */
+  fileExists: (path: string): Promise<boolean> => call("fs_file_exists", { path }),
   /** Raw bytes of a project file (image viewer); refuses files over 64 MB. */
   readBytes: async (path: string): Promise<Uint8Array> =>
     new Uint8Array(await call<ArrayBuffer>("fs_read_bytes", { path })),

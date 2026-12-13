@@ -4,7 +4,15 @@ import { isExternal, lineFragment, resolveProjectPath } from "./common";
 import { dockerInstructions, parseDockerfile } from "./dockerfile";
 import { envExample, isSecretKey, parseEnv } from "./env";
 import { detectJsonIndent, jsonPath, parseJson, stringify } from "./json";
-import { defaultMode, imageType, isEnvFile, showsSource, showsViewer, viewerFor } from "./kinds";
+import {
+  defaultMode,
+  imageType,
+  isEnvFile,
+  isPdf,
+  showsSource,
+  showsViewer,
+  viewerFor,
+} from "./kinds";
 import { type Block, type Inline, parseMarkdown, plainText, slug } from "./markdown";
 import { parseFor } from "./parse";
 import { layout, parseWorkflow } from "./workflow";
@@ -21,6 +29,9 @@ describe("viewerFor edge cases", () => {
     expect(imageType("logo.PNG")).toBe("image/png");
     expect(imageType("photo.jpeg")).toBe("image/jpeg");
     expect(imageType("vector.svg")).toBeNull(); // SVG is text with a preview
+    expect(isPdf("docs/Spec.PDF")).toBe(true);
+    expect(isPdf("pdf")).toBe(false);
+    expect(viewerFor("a.pdf")).toBeNull(); // its own tab kind, not a text viewer
   });
   it("doesn't mistake look-alikes", () => {
     expect(viewerFor(".envrc")).toBeNull();
