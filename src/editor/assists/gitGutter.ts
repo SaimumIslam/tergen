@@ -113,8 +113,11 @@ function markers(state: EditorState): RangeSet<GutterMarker> {
 
 const markerField = StateField.define<RangeSet<GutterMarker>>({
   create: markers,
+  // `false`: the transaction that adds the assists starts from a state without them.
   update: (v, tr) =>
-    tr.startState.field(changesField) !== tr.state.field(changesField) ? markers(tr.state) : v,
+    tr.startState.field(changesField, false) !== tr.state.field(changesField)
+      ? markers(tr.state)
+      : v,
 });
 
 async function hunkMenu(view: EditorView, line: number, e: MouseEvent) {

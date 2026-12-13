@@ -18,7 +18,7 @@ import {
 } from "../ipc";
 import { ask } from "../layout/Confirm";
 import { settings, snapshot } from "../settings/store";
-import { defaultMode, imageType, showsSource, viewerFor } from "../viewers/kinds";
+import { defaultMode, imageType, isPdf, showsSource, viewerFor } from "../viewers/kinds";
 import { ASSIST_KEYS } from "./assists/keys";
 import {
   applyIndent,
@@ -62,6 +62,8 @@ export type TabKind =
   | "error"
   /** A raster image, shown by the image viewer (bytes read there). */
   | "image"
+  /** A PDF document, shown by the PDF viewer (bytes read there). */
+  | "pdf"
   /** A git diff of `path` (features.md §8.3); never edited, never saved. */
   | "diff";
 
@@ -337,9 +339,9 @@ function load(id: string): Promise<void> {
 async function loadNow(id: string): Promise<void> {
   const tab = find(id);
   if (!tab) return;
-  if (tab.source === "project" && imageType(tab.path)) {
+  if (tab.source === "project" && (imageType(tab.path) || isPdf(tab.path))) {
     update(id, (t) => {
-      t.kind = "image";
+      t.kind = isPdf(t.path) ? "pdf" : "image";
       t.rev++;
     });
     return;
@@ -795,7 +797,12 @@ async function syncOnce(id: string): Promise<void> {
     resync.add(id);
     return;
   }
-  if (before.kind === "image") {
+  if (before.kind === "image" || before.kind === "pdf") {
+    // Gone: keep what the viewer shows, under the "deleted" banner.
+    if (!(await ipc.fileExists(before.path).catch(() => true))) {
+      markDeleted(id);
+      return;
+    }
     // The viewer re-reads the file.
     update(id, (t) => {
       t.rev++;

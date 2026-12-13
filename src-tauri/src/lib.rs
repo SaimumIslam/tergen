@@ -124,6 +124,7 @@ pub fn run() {
             project::fs_trash,
             project::fs_copy,
             project::fs_absolute,
+            project::fs_file_exists,
             project::fs_reveal,
             project::fs_open_external,
             project::fs_read_text,

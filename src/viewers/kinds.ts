@@ -42,6 +42,11 @@ export function imageType(path: string): string | null {
   return IMAGE_TYPES[ext(path)] ?? null;
 }
 
+/** A PDF document, shown by the PDF viewer. */
+export function isPdf(path: string): boolean {
+  return ext(path) === "pdf";
+}
+
 export function isDockerfile(path: string): boolean {
   const name = base(path).toLowerCase();
   return (

@@ -45,6 +45,8 @@ const DiffView = lazy(() => import("../git/DiffView"));
 const ImageView = lazy(() =>
   import("../viewers/ImageView").then((m) => ({ default: m.ImageView })),
 );
+/** PDF viewer: pdf.js loads only when a PDF is opened. */
+const PdfView = lazy(() => import("../viewers/PdfView").then((m) => ({ default: m.PdfView })));
 
 const key = (command: string) => formatChord(keymap().chordFor(command) ?? "", platform);
 
@@ -424,6 +426,9 @@ export function EditorPane() {
           </Show>
           <Show when={activeTab()?.kind === "image" ? activeTab() : undefined} keyed>
             {(t) => <ImageView tab={t} />}
+          </Show>
+          <Show when={activeTab()?.kind === "pdf" ? activeTab() : undefined} keyed>
+            {(t) => <PdfView tab={t} />}
           </Show>
         </div>
         <Switch>

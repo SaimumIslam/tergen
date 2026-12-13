@@ -27,6 +27,7 @@ vi.mock("../ipc", () => ({
         readOnly: readOnly.has(path) ? "Read-only for the test." : null,
       };
     },
+    fileExists: async (path: string) => disk.has(path),
     writeText: async (r: { path: string; content: string }) => {
       disk.set(r.path, r.content);
     },
@@ -74,19 +75,44 @@ describe("viewer tabs", () => {
     reads.length = 0;
   });
 
+  it("opens PDFs in the PDF viewer without reading them as text", async () => {
+    await open("docs/spec.pdf", "%PDF");
+    expect(tab("docs/spec.pdf").kind).toBe("pdf");
+    expect(reads).not.toContain("docs/spec.pdf");
+    expect(viewMode(tab("docs/spec.pdf"))).toBeNull();
+    const rev = tab("docs/spec.pdf").rev;
+    syncFiles("project", [{ path: "docs/spec.pdf", kind: "file" }], []);
+    await vi.waitFor(() => expect(tab("docs/spec.pdf").rev).toBeGreaterThan(rev));
+  });
+
+  it.each(["docs/spec.pdf", "assets/logo.png"])("marks %s deleted, and back", async (path) => {
+    await open(path, "bytes");
+    const rev = tab(path).rev;
+    disk.delete(path);
+    syncFiles("project", [], [path]);
+    await vi.waitFor(() => expect(tab(path).deleted).toBe(true));
+    // Not re-read: the viewer keeps showing the last contents.
+    expect(tab(path).rev).toBe(rev);
+
+    disk.set(path, "new bytes");
+    syncFiles("project", [{ path, kind: "file" }], []);
+    await vi.waitFor(() => expect(tab(path).deleted).toBe(false));
+    expect(tab(path).rev).toBeGreaterThan(rev);
+  });
+
   it("opens images without reading them as text", async () => {
-    const id = await open("assets/logo.PNG");
+    await open("assets/logo.PNG", "bytes");
     expect(tab("assets/logo.PNG").kind).toBe("image");
     expect(reads).not.toContain("assets/logo.PNG");
     expect(viewMode(tab("assets/logo.PNG"))).toBeNull();
     const rev = tab("assets/logo.PNG").rev;
     // The watcher reports a change: the viewer is told to re-read.
     syncFiles("project", [{ path: "assets/logo.PNG", kind: "file" }], []);
-    await syncTab(id);
-    expect(tab("assets/logo.PNG").rev).toBeGreaterThan(rev);
+    await vi.waitFor(() => expect(tab("assets/logo.PNG").rev).toBeGreaterThan(rev));
     // Even when it's gone, it isn't read as text.
+    disk.delete("assets/logo.PNG");
     syncFiles("project", [], ["assets/logo.PNG"]);
-    await syncTab(id);
+    await vi.waitFor(() => expect(tab("assets/logo.PNG").deleted).toBe(true));
     expect(reads).not.toContain("assets/logo.PNG");
   });
 
