@@ -42,7 +42,7 @@ tergen runs locally, with no account and no telemetry. The full behaviour is des
 
 ## Project status
 
-tergen is an **early version (0.2.0)**. Installers are on the [Releases page](https://github.com/SaimumIslam/tergen/releases), or you can build it from source. Much of the app still needs hands-on testing in the native window on all three platforms. [Trying it and reporting what breaks](#contributing) is one of the most useful things you can do.
+tergen is an **early version (0.3.0)**. Installers are on the [Releases page](https://github.com/SaimumIslam/tergen/releases), or you can build it from source. Much of the app still needs hands-on testing in the native window on all three platforms. [Trying it and reporting what breaks](#contributing) is one of the most useful things you can do.
 
 ## Getting started
 
