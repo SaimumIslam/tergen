@@ -31,17 +31,18 @@ It is not an IDE and ships no model. It uses the agent CLIs you already have, so
 | **Hunk-level review** | Stage, discard (with undo) or send a hunk back to the agent with a note, all from the keyboard. |
 | **Session changes** | See only what changed since an agent started, even if you already had uncommitted work. |
 | **Worktree sessions** | Give each agent its own branch and checkout, then bring its work back as unstaged changes. |
-| **Agent status** | Bell and notification badges for any CLI. Context use, cost, pending plans and prompt history for Claude Code and Codex. |
+| **Agent status** | Badges and notifications for any CLI that rings the terminal bell ([Claude Code needs one setting](#claude-code-alerts)). Context use and prompt history for Claude Code and Codex; estimated cost and pending plans for Claude Code. |
 | **Live file sync** | Files update as agents write them. Unsaved edits are never overwritten silently. |
-| **Editor and viewers** | Highlighting, multi-cursor, project search, and previews for Markdown, JSON, workflows, Dockerfiles, `.env`, CSV, HTML and images. |
+| **Editor and viewers** | Highlighting, multi-cursor, project search, and previews for Markdown (with Mermaid), JSON, workflows, Dockerfiles, `.env`, CSV, HTML and images. |
+| **Editor assists** | Lint and format with your project's own tools, autocomplete, spell check, inline blame, import cost, a Todos view and local history. Opt-in language servers and inline Node runtime logs. |
 | **Git and containers** | Commit, branches, stash, commit graph, file history, and a view over the `docker` CLI. |
 | **Themes** | Seven built in, from Minimal Dark to Nord, with remappable keys and live-reloading settings. |
 
-tergen runs locally, with no account and no telemetry by default. The full behaviour is described in [docs/features.md](docs/features.md).
+tergen runs locally, with no account and no telemetry. The full behaviour is described in [docs/features.md](docs/features.md).
 
 ## Project status
 
-tergen is an **early version (0.2.0)** and no release has been published yet, so for now you build it from source. Much of the app still needs hands-on testing in the native window on all three platforms. [Trying it and reporting what breaks](#contributing) is one of the most useful things you can do.
+tergen is an **early version (0.2.0)**. Installers are on the [Releases page](https://github.com/SaimumIslam/tergen/releases), or you can build it from source. Much of the app still needs hands-on testing in the native window on all three platforms. [Trying it and reporting what breaks](#contributing) is one of the most useful things you can do.
 
 ## Getting started
 
@@ -81,7 +82,7 @@ On Windows, clone with `git clone -c core.autocrlf=false …` to keep LF line en
 
 ### Installers
 
-Once a release is published, installers for macOS (`.dmg`), Linux (`.AppImage`, `.deb`) and Windows (`.exe`, `.msi`) will appear on the [Releases page](https://github.com/SaimumIslam/tergen/releases). The install script and Homebrew cask described in [docs/release.md](docs/release.md) depend on that first release.
+Installers for macOS (`.dmg`), Linux (`.AppImage`, `.deb`, `.rpm`) and Windows (`.exe`, `.msi`) are on the [Releases page](https://github.com/SaimumIslam/tergen/releases). You can also install with Homebrew or the install script; see [docs/release.md](docs/release.md).
 
 ### First session
 
@@ -91,6 +92,14 @@ Once a release is published, installers for macOS (`.dmg`), Linux (`.AppImage`, 
 4. Press <kbd>⌘⇧G</kbd> to review, then <kbd>s</kbd> to stage or <kbd>x</kbd> to discard each hunk.
 
 On Linux and Windows, use <kbd>Ctrl+Shift</kbd> in place of <kbd>⌘</kbd> (see the table below).
+
+### Claude Code alerts
+
+tergen shows a badge or notification when an agent rings the terminal bell. By default, Claude Code sends no alert in terminals it doesn't recognise, including tergen. To turn the bell on, add this to `~/.claude/settings.json`:
+
+```json
+{ "preferredNotifChannel": "terminal_bell" }
+```
 
 ## Keyboard shortcuts
 
@@ -154,10 +163,10 @@ pnpm check && cargo test --workspace
 
 Open items from the [specification](docs/features.md#16-roadmap):
 
-- [ ] First published release
+- [x] First published release
 - [ ] Hands-on testing of the native app on macOS, Linux and Windows
 - [ ] Custom theme files
-- [ ] Optional language intelligence (opt-in LSP)
+- [x] Optional language intelligence (opt-in LSP)
 - [ ] Deeper agent integration where agents expose stable interfaces
 
 ## License
