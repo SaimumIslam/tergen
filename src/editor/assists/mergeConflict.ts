@@ -241,8 +241,11 @@ function decorate(state: EditorState): DecorationSet {
 
 const decoField = StateField.define<DecorationSet>({
   create: decorate,
+  // `false`: the transaction that adds the assists starts from a state without them.
   update: (v, tr) =>
-    tr.startState.field(blocksField) === tr.state.field(blocksField) ? v : decorate(tr.state),
+    tr.startState.field(blocksField, false) === tr.state.field(blocksField)
+      ? v
+      : decorate(tr.state),
   provide: (f) => EditorView.decorations.from(f),
 });
 
