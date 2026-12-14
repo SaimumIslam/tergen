@@ -5,9 +5,9 @@
 cask "tergen" do
   arch arm: "aarch64", intel: "x64"
 
-  version "0.1.0"
-  sha256 arm:   "REPLACE_WITH_ARM64_SHA256",
-         intel: "REPLACE_WITH_X64_SHA256"
+  version "0.3.0"
+  sha256 arm:   "d0b45c713ce311bc7f86aecf929a00943cdb8f4a98b1f95271a0ec0bbcfe2cd7",
+         intel: "88ed62bb638039cc0c1b14de0dbd8b0e6b6bc59e2a553cc17c3f8ccb66c5992f"
 
   url "https://github.com/SaimumIslam/tergen/releases/download/v#{version}/tergen_#{version}_#{arch}.dmg"
   name "tergen"
